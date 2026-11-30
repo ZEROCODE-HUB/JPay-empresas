@@ -25,6 +25,9 @@
 //   los Balances Global (`pr_global_cobre`) y USA (`pr_usa_cobre`) del cliente: el `acc_…` que se
 //   indique, el que ya tenga en Cobre o, si no tiene, lo crea. Al conectar se vinculan solos los
 //   que ya existan (nunca se crean sin pedirlo).
+// - `revisar_permisos` { legajo? }: revisa qué funciones tiene habilitadas la cuenta del cliente
+//   (sin legajo, la matriz) y devuelve la conexión con sus `permisos` (migración 1079). También
+//   se revisan al conectar y una vez al día (conciliación).
 
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { CobreError, modoCobre } from "../_shared/cobre.ts";
@@ -36,6 +39,7 @@ import {
   urlWebhookCobre,
 } from "../_shared/cobre-servidor.ts";
 import { asignarClabeReceptora } from "../_shared/cobre-subclientes.ts";
+import { permisosGuardados, revisarPermisosCobre } from "../_shared/cobre-permisos.ts";
 import { esAdmin, handler, HttpError, json, readJson, serviceClient } from "../_shared/http.ts";
 import { brand } from "../_shared/brand.ts";
 
@@ -63,6 +67,18 @@ Deno.serve(
             usa: texto(body.usa, 60),
             crear: true,
           });
+          return json(await conexionDeCliente(sb, legajo));
+        }
+        case "revisar_permisos": {
+          if (!body.legajo) {
+            return json({ permisos: await revisarPermisosCobre(sb, conexionCobre(sb, null)) });
+          }
+          const legajo = await legajoExistente(sb, body.legajo);
+          const inst = await instanciaActiva(sb, legajo);
+          if (!inst) throw new HttpError(409, "El cliente no tiene una cuenta propia conectada");
+          const datos = await instanciaCobre(sb, inst.id);
+          if (!datos) throw new HttpError(409, "La cuenta del cliente no está activa");
+          await revisarPermisosCobre(sb, conexionCobre(sb, datos));
           return json(await conexionDeCliente(sb, legajo));
         }
         case "guardar":
@@ -341,6 +357,7 @@ async function conexionDeCliente(sb: SupabaseClient, legajo: string) {
   const cuenta = filas.find((c) => c.tipo === "cliente");
   const global = filas.find((c) => c.tipo === "global")?.cuenta_externa_id ?? null;
   const usa = filas.find((c) => c.tipo === "usa")?.cuenta_externa_id ?? null;
+  const { permisos, revisadoAt } = await permisosGuardados(sb, { modo, instanciaId: inst.id });
   return {
     conectada: true,
     modo,
@@ -355,6 +372,8 @@ async function conexionDeCliente(sb: SupabaseClient, legajo: string) {
         }
       : null,
     dolares: { global, usa },
+    permisos,
+    permisos_revisados_at: revisadoAt,
   };
 }
 
@@ -417,6 +436,9 @@ async function conectar(sb: SupabaseClient, legajo: string, b: Obj) {
   }
   // Dólares: solo si la cuenta ya tiene sus Balances Global y USA (no se crean al conectar).
   await balancesUsdCliente(sb, legajo, { global: null, usa: null, crear: false }).catch(() => null);
+  // Qué funciones tiene habilitadas (best-effort; se repite a diario).
+  const inst = await instanciaCobre(sb, id).catch(() => null);
+  if (inst) await revisarPermisosCobre(sb, conexionCobre(sb, inst)).catch(() => null);
   return { ...(await conexionDeCliente(sb, legajo)), faltantes };
 }
 

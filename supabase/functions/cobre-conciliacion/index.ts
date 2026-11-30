@@ -15,8 +15,10 @@
 // - Saldo por Balance: el de cada comercio contra `cobre_saldo_esperado_comercio` (lo que JPay le
 //   debe + comisiones aún en el Balance − envíos debitados sin cerrar); Global + USA contra
 //   BANCO_COBRE_USD → `saldo_distinto`.
+// - De paso revisa los permisos de cada cuenta (`cobre_permisos`, migración 1079).
 
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { revisarPermisosCobre } from "../_shared/cobre-permisos.ts";
 import { deCentavos, depositoSpei, transaccionCobre, type CobreCliente } from "../_shared/cobre.ts";
 import { conexionCobre, instanciaCobre, type ConexionCobre } from "../_shared/cobre-servidor.ts";
 import { acreditarCobroR2p } from "../_shared/cobre-r2p.ts";
@@ -99,6 +101,15 @@ Deno.serve(
 
     const vistos = new Set<string>(); // money movements con débito en Cobre
     const enCurso = new Map<string, number>(); // por Balance: envíos debitados que JPay no cerró
+    // Una vez al día, qué funciones tiene habilitadas cada cuenta (el portal muestra lo que falta).
+    await Promise.all(
+      conexiones.map((c) =>
+        revisarPermisosCobre(sb, c).catch((e) =>
+          resumen.errores.push(`permisos ${c.instanciaId ?? "matriz"}: ${(e as Error).message}`),
+        ),
+      ),
+    );
+
     for (const c of conexiones) {
       resumen.instancias++;
       let q = sb

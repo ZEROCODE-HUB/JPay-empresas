@@ -3121,6 +3121,30 @@ export type Database = {
           },
         ]
       }
+      cobre_permisos: {
+        Row: {
+          conexion: string
+          modo: string
+          permisos: Json
+          revisado_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          conexion: string
+          modo: string
+          permisos?: Json
+          revisado_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          conexion?: string
+          modo?: string
+          permisos?: Json
+          revisado_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       cobre_simulador: {
         Row: {
           actualizado_at: string
@@ -9033,6 +9057,15 @@ export type Database = {
       }
       cobre_instancia_leer: { Args: { p_instancia_id: string }; Returns: Json }
       cobre_liberar_cruce: { Args: { p_cruce_id: string }; Returns: Json }
+      cobre_permisos_fijar: {
+        Args: {
+          p_conexion: string
+          p_modo: string
+          p_permisos: Json
+          p_revisado?: boolean
+        }
+        Returns: Json
+      }
       cobre_registrar_deposito: {
         Args: {
           p_cep?: string

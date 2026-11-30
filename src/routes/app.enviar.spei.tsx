@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/portal-shell";
 import { ActivaCuentaSpeiAviso } from "@/features/integraciones/components/ActivaCuentaSpeiAviso";
+import { FuncionNoActiva } from "@/features/integraciones/components/FuncionNoActiva";
 import { LoteSpeiCard } from "@/features/spei/components/LoteSpeiCard";
 import { TransferenciasSpeiCard } from "@/features/spei/components/MovimientosSpeiCard";
 import { TransferirSpeiCard } from "@/features/spei/components/TransferirSpeiCard";
@@ -41,16 +42,25 @@ function Page() {
             destinatarios={destinatarios.data ?? []}
             habilitada={habilitada}
           />
-          <EstadoConsulta q={lotes}>
-            {(l) => (
-              <LoteSpeiCard
-                subcuentas={subcuentas.data ?? []}
-                destinatarios={destinatarios.data ?? []}
-                lotes={l}
-                habilitada={habilitada}
-              />
-            )}
-          </EstadoConsulta>
+          {cuenta.data.permisos?.lotes === false ? (
+            <FuncionNoActiva
+              servicio="lotes_spei"
+              titulo="Transferencias por lote"
+              descripcion="Paga a muchos destinatarios a la vez subiendo un archivo, por ejemplo una nómina o pagos a proveedores."
+              ejemplo="Por ejemplo: cuántas transferencias harías por lote y cada cuánto"
+            />
+          ) : (
+            <EstadoConsulta q={lotes}>
+              {(l) => (
+                <LoteSpeiCard
+                  subcuentas={subcuentas.data ?? []}
+                  destinatarios={destinatarios.data ?? []}
+                  lotes={l}
+                  habilitada={habilitada}
+                />
+              )}
+            </EstadoConsulta>
+          )}
           <EstadoConsulta q={transferencias}>
             {(t) => <TransferenciasSpeiCard transferencias={t} />}
           </EstadoConsulta>

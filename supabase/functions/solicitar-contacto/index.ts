@@ -25,6 +25,9 @@ const SERVICIOS: Record<string, string> = {
   cuenta_spei: "Cuenta SPEI",
   domiciliacion: "Domiciliación",
   soporte: "Soporte",
+  dolares: "Cuenta en dólares",
+  lotes_spei: "Transferencias por lote",
+  cobros_spei: "Cobros por SPEI con CLABE única",
 };
 const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

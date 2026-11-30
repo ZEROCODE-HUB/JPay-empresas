@@ -4,6 +4,7 @@
 
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
 import {
+  permisoDeSolicitud,
   _reiniciarCobre,
   aCentavos,
   baseUrlCobre,
@@ -1150,4 +1151,18 @@ Deno.test("simulador: barrido entre dos Balances MX completa y mueve el saldo", 
     "BARTEST000000001",
   );
   assertEquals(otra.id, mm.id);
+});
+
+Deno.test("permisoDeSolicitud: qué función de la cuenta usa cada pedido", () => {
+  assertEquals(permisoDeSolicitud("/account_verifications", {}), "verificacion");
+  assertEquals(permisoDeSolicitud("/bulk_money_movements", new FormData()), "lotes");
+  assertEquals(permisoDeSolicitud("/fx_quotes", {}), "dolares");
+  assertEquals(permisoDeSolicitud("/cross_border_money_movements", {}), "dolares");
+  assertEquals(permisoDeSolicitud("/accounts", { provider_id: "pr_global_cobre" }), "dolares");
+  assertEquals(permisoDeSolicitud("/accounts", { provider_id: "pr_mex_cobre3" }), null);
+  assertEquals(permisoDeSolicitud("/counterparties", { geo: "usa", type: "fedwire" }), "dolares");
+  assertEquals(permisoDeSolicitud("/counterparties", { geo: "mex", type: "r2p_spei" }), "r2p");
+  assertEquals(permisoDeSolicitud("/counterparties", { geo: "mex", type: "clabe" }), null);
+  assertEquals(permisoDeSolicitud("/subclients", {}), "subclientes");
+  assertEquals(permisoDeSolicitud("/money_movements", {}), null);
 });

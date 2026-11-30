@@ -186,6 +186,22 @@ base64. Probado contra Cobre real el 26/11/2026. Cobre crea un reporte nuevo en 
 reusa el anterior como dice su doc): por eso `cobre_estados_cuenta` guarda el `repo_…` y lo
 reutiliza. Solo meses cerrados (hasta el anterior). El PDF es de Cobre y lleva su nombre.
 
+### Permisos de cada cuenta (1079)
+
+Cobre habilita funciones por cuenta; sin ellas responde `G005`. `cobre_permisos` guarda, por
+conexión (`matriz` o id de la instancia), `{ verificacion, dolares, lotes, r2p, subclientes }`.
+
+- Se llena con `revisarPermisosCobre` (`_shared/cobre-permisos.ts`): al conectar la cuenta, con
+  «Revisar ahora» (admin › cliente › Conexiones) y a diario dentro de `cobre-conciliacion`. Prueba
+  cada función con pedidos que no crean nada (ids inexistentes o datos inválidos): G005 = no
+  habilitada. La verificación de titular no se puede probar así: se aprende de su uso real.
+- Además, cualquier G005 marca `false` al momento (`alSinPermiso` del cliente de Cobre).
+- El portal (`cobre-subclientes` › estado › `permisos`) muestra lo no habilitado con
+  `FuncionNoActiva` y el botón «Solicitar activación» (servicios `dolares`, `lotes_spei`,
+  `cobros_spei` en Solicitudes). Sin revisar = se asume habilitado.
+- Cuenta de prueba ELEVEN TRUST (30/11/2026): sin verificación, dólares ni subclientes; lotes y R2P
+  no dan G005 (falta probarlos con dinero).
+
 ### Barrido de comisiones (1073)
 
 - El monto lo decide siempre `cobre_barrido_reservar` (SQL, candado por comercio): comisión + IVA

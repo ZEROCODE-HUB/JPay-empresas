@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/portal-shell";
 import { ActivaCuentaSpeiAviso } from "@/features/integraciones/components/ActivaCuentaSpeiAviso";
+import { FuncionNoActiva } from "@/features/integraciones/components/FuncionNoActiva";
 import { ClabesCard } from "@/features/spei/components/ClabesCard";
 import { CobrosR2pCard } from "@/features/spei/components/CobrosR2pCard";
 import { DepositosSpeiCard } from "@/features/spei/components/MovimientosSpeiCard";
@@ -33,7 +34,16 @@ function Page() {
       ) : (
         <div className="space-y-4">
           <ClabesCard cuenta={cuenta.data!} subcuentas={subcuentas.data ?? []} />
-          <CobrosR2pCard subcuentas={subcuentas.data ?? []} habilitada={!!cuenta.data?.cuenta} />
+          {cuenta.data!.permisos?.r2p === false ? (
+            <FuncionNoActiva
+              servicio="cobros_spei"
+              titulo="Cobros con CLABE única"
+              descripcion="Genera una CLABE de un solo uso, por un monto y con vencimiento, para que tu cliente te pague por transferencia y el pago se identifique solo."
+              ejemplo="Por ejemplo: cuántos cobros harías al mes"
+            />
+          ) : (
+            <CobrosR2pCard subcuentas={subcuentas.data ?? []} habilitada={!!cuenta.data?.cuenta} />
+          )}
           <EstadoConsulta q={depositos}>
             {(d) => <DepositosSpeiCard depositos={d} />}
           </EstadoConsulta>

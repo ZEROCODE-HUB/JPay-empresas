@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Card, PageHeader } from "@/components/portal-shell";
+import { PageHeader } from "@/components/portal-shell";
 import { ActivaCuentaSpeiAviso } from "@/features/integraciones/components/ActivaCuentaSpeiAviso";
+import { FuncionNoActiva } from "@/features/integraciones/components/FuncionNoActiva";
 import { EnviarDolaresCard } from "@/features/dolares/components/EnviarDolaresCard";
 import { EnviosDolaresCard } from "@/features/dolares/components/MovimientosDolares";
 import { useCuentaSpei, useTransferencias } from "@/hooks/useCobre";
@@ -38,10 +39,12 @@ function Page() {
       ) : (
         <div className="space-y-4">
           {sinDolares && (
-            <Card className="text-sm text-black-500">
-              Los dólares todavía no están disponibles para tu cuenta: por ahora solo puedes operar
-              en pesos. Pide a soporte que los active.
-            </Card>
+            <FuncionNoActiva
+              servicio="dolares"
+              titulo="Cuenta en dólares"
+              descripcion="Convierte pesos a dólares y paga a cuentas en Estados Unidos (Fedwire) o en otros países (SWIFT)."
+              ejemplo="Por ejemplo: a qué países pagarías y cuánto al mes"
+            />
           )}
           <EnviarDolaresCard
             subcuentas={subcuentas.data ?? []}

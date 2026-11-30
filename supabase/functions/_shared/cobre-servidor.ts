@@ -19,6 +19,7 @@ import {
   credencialesCobre,
   firmarCobre,
   modoCobre,
+  type PermisoCobre,
   type CredencialesCobre,
   type ModoCobre,
 } from "./cobre.ts";
@@ -64,6 +65,14 @@ export function conexionCobre(
       }),
     };
   }
+  // Cobre respondió G005: la cuenta no tiene esa función; queda anotado para el portal y el admin.
+  const alSinPermiso = async (permiso: PermisoCobre) => {
+    await sb.rpc("cobre_permisos_fijar", {
+      p_modo: modo,
+      p_conexion: instanciaId ?? "matriz",
+      p_permisos: { [permiso]: false },
+    });
+  };
   const cred = instancia?.credenciales ?? credencialesCobre();
   if (!cred) throw new CobreError(500, "Faltan COBRE_USER_ID o COBRE_SECRET en los secretos");
   const baseUrl = instancia?.baseUrl ? instancia.baseUrl.replace(/\/+$/, "") : baseUrlCobre(modo);
@@ -72,7 +81,7 @@ export function conexionCobre(
     almacen: null,
     instanciaId,
     clienteLegajo: instancia?.clienteLegajo ?? null,
-    cliente: new CobreCliente({ baseUrl, credenciales: cred }),
+    cliente: new CobreCliente({ baseUrl, credenciales: cred, alSinPermiso }),
   };
 }
 

@@ -5,7 +5,14 @@ import { DataAccessError } from "./errors";
  * Servicios que activa o atiende un ejecutivo (tabla `solicitudes_contacto`): el cliente deja sus
  * datos, la solicitud llega al admin y se avisa por correo al buzón de soporte.
  */
-export type ServicioContacto = "domiciliacion" | "cobros_tarjeta" | "cuenta_spei" | "soporte";
+export type ServicioContacto =
+  | "domiciliacion"
+  | "cobros_tarjeta"
+  | "cuenta_spei"
+  | "soporte"
+  | "dolares"
+  | "lotes_spei"
+  | "cobros_spei";
 
 export type SolicitudContacto = {
   id: string;

@@ -65,11 +65,44 @@ type Token = { token: string; renovarEn: number };
 const tokens = new Map<string, Token>();
 const pidiendo = new Map<string, Promise<string>>();
 
+/** Funciones que Cobre habilita por cuenta (sin ellas responde G005). */
+export type PermisoCobre = "verificacion" | "dolares" | "lotes" | "r2p" | "subclientes";
+export const PERMISOS_COBRE: PermisoCobre[] = [
+  "verificacion",
+  "dolares",
+  "lotes",
+  "r2p",
+  "subclientes",
+];
+
+/** Qué permiso usa un pedido a Cobre (null = uno básico: saldo, SPEI, contrapartes MX…). */
+export function permisoDeSolicitud(ruta: string, body: unknown): PermisoCobre | null {
+  const b = (body && typeof body === "object" && !(body instanceof FormData) ? body : {}) as Record<
+    string,
+    unknown
+  >;
+  const r = ruta.split("?")[0];
+  if (r.startsWith("/account_verifications")) return "verificacion";
+  if (r.startsWith("/bulk_money_movements")) return "lotes";
+  if (r.startsWith("/fx_quotes") || r.startsWith("/cross_border_money_movements")) return "dolares";
+  if (r.startsWith("/subclients")) return "subclientes";
+  if (r === "/accounts" && ["pr_global_cobre", "pr_usa_cobre"].includes(String(b.provider_id))) {
+    return "dolares";
+  }
+  if (r === "/counterparties") {
+    if (b.type === "r2p_spei") return "r2p";
+    if (b.geo && b.geo !== "mex") return "dolares";
+  }
+  return null;
+}
+
 type Opciones = {
   baseUrl: string;
   credenciales: CredencialesCobre;
   fetch?: typeof fetch;
   ahora?: () => number;
+  /** Se llama cuando Cobre responde G005 (función no habilitada en la cuenta). */
+  alSinPermiso?: (permiso: PermisoCobre) => Promise<void>;
 };
 
 export type SolicitudCobre = {
@@ -164,7 +197,12 @@ export class CobreCliente {
         continue;
       }
       const cuerpo = await leerCuerpo(res);
-      if (!res.ok) throw errorDe(res.status, cuerpo, `El servicio respondió ${res.status}`);
+      if (!res.ok) {
+        const error = errorDe(res.status, cuerpo, `El servicio respondió ${res.status}`);
+        const permiso = error.codigo === "G005" ? permisoDeSolicitud(ruta, s.body) : null;
+        if (permiso && this.o.alSinPermiso) await this.o.alSinPermiso(permiso).catch(() => {});
+        throw error;
+      }
       return cuerpo as T;
     }
   }

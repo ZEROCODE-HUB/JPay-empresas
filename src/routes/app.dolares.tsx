@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { Card, PageHeader } from "@/components/portal-shell";
+import { PageHeader } from "@/components/portal-shell";
 import { ActivaCuentaSpeiAviso } from "@/features/integraciones/components/ActivaCuentaSpeiAviso";
+import { FuncionNoActiva } from "@/features/integraciones/components/FuncionNoActiva";
 import { ConvertirCard } from "@/features/dolares/components/ConvertirCard";
 import { ConversionesCard } from "@/features/dolares/components/MovimientosDolares";
 import { SaldosDolaresCard } from "@/features/dolares/components/SaldosDolaresCard";
@@ -51,10 +52,12 @@ function Page() {
       ) : (
         <div className="space-y-4">
           {sinDolares && (
-            <Card className="text-sm text-black-500">
-              Los dólares todavía no están disponibles para tu cuenta: por ahora solo puedes operar
-              en pesos. Pide a soporte que los active.
-            </Card>
+            <FuncionNoActiva
+              servicio="dolares"
+              titulo="Cuenta en dólares"
+              descripcion="Convierte pesos a dólares y paga a cuentas en Estados Unidos (Fedwire) o en otros países (SWIFT)."
+              ejemplo="Por ejemplo: a qué países pagarías y cuánto al mes"
+            />
           )}
           {/* Sin las conversiones no se sabe qué está «por recibir»: espera a tenerlas. */}
           <EstadoConsulta q={conversiones} alto="h-28">

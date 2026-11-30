@@ -10,6 +10,7 @@
 //   `approved` crea el Cobre Balance del comercio). El aviso `subclient.status.*` hace lo mismo.
 // Solo para la instancia matriz: un comercio con instancia Cobre propia no tiene Subcliente.
 
+import { permisosGuardados } from "../_shared/cobre-permisos.ts";
 import { CobreError, subclienteCobre } from "../_shared/cobre.ts";
 import { conexionCobre, instanciaDeCliente } from "../_shared/cobre-servidor.ts";
 import {
@@ -109,11 +110,21 @@ Deno.serve(
         .in("tipo", ["global", "usa"])
         .eq("estado", "activa");
       qUsd = instancia ? qUsd.eq("instancia_id", instancia.id) : qUsd.is("instancia_id", null);
-      const { count: balancesUsd } = await qUsd;
+      const [{ count: balancesUsd }, { permisos }] = await Promise.all([
+        qUsd,
+        permisosGuardados(sb, { modo: conexion.modo, instanciaId: instancia?.id ?? null }),
+      ]);
       return {
         modo: conexion.modo,
         instanciaPropia: !!instancia,
-        dolares: (balancesUsd ?? 0) >= 2,
+        dolares: (balancesUsd ?? 0) >= 2 && permisos.dolares !== false,
+        // Funciones que la cuenta no tiene habilitadas (false): el portal ofrece pedirlas.
+        permisos: {
+          dolares: permisos.dolares !== false,
+          lotes: permisos.lotes !== false,
+          r2p: permisos.r2p !== false,
+          verificacion: permisos.verificacion !== false,
+        },
         faltan,
         alta,
         cuenta,

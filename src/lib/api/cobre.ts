@@ -95,6 +95,8 @@ export type CuentaCobre = {
   instanciaPropia: boolean;
   /** Si el comercio puede convertir y enviar dólares (Balances Global y USA activos). */
   dolares?: boolean;
+  /** Funciones de la cuenta: false = no habilitada (el portal ofrece pedirla). */
+  permisos?: { dolares: boolean; lotes: boolean; r2p: boolean; verificacion: boolean };
   faltan: string[];
   alta: { estado: string; motivo: string | null; created_at: string } | null;
   cuenta: {
