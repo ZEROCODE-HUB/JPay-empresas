@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { CheckCircle2, Headset } from "lucide-react";
+import { CheckCircle2, Headset, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { BtnOutline, Input, Label } from "@/components/portal-shell";
 import { useClienteSesion } from "@/hooks/useCuenta";
 import { useSolicitarContacto, useUltimaSolicitud } from "@/hooks/useSolicitudes";
-import type { ServicioContacto } from "@/lib/api/solicitudes";
+import { mensajeWhatsapp, type ServicioContacto } from "@/lib/api/solicitudes";
+import { formatoWhatsapp, urlWhatsapp, useWhatsappSoporte } from "@/lib/api/whatsapp";
 import { mensajeError } from "@/shared/errores";
 import { formatDateTime } from "@/shared/format";
 import { FormDialog } from "@/shared/ui/form-dialog";
@@ -41,6 +42,7 @@ export function SolicitudActivacion({
   const { cliente } = useClienteSesion();
   const ultima = useUltimaSolicitud(servicio, comercioId);
   const enviar = useSolicitarContacto();
+  const whatsapp = useWhatsappSoporte().data ?? null;
   const [abierto, setAbierto] = useState(false);
   const [f, setF] = useState({ nombre: "", telefono: "", correo: "", mensaje: "" });
   const [err, setErr] = useState<Record<string, string>>({});
@@ -80,6 +82,15 @@ export function SolicitudActivacion({
 
   const mandar = async () => {
     if (!validar()) return;
+    // Con WhatsApp configurado se abre ya (antes de esperar al servidor, para que el navegador
+    // no lo bloquee) con el mensaje escrito; la solicitud igual queda registrada.
+    if (whatsapp) {
+      window.open(
+        urlWhatsapp(whatsapp, mensajeWhatsapp({ servicio, ...f })),
+        "_blank",
+        "noopener,noreferrer",
+      );
+    }
     try {
       await enviar.mutateAsync({
         servicio,
@@ -89,7 +100,11 @@ export function SolicitudActivacion({
         correo: f.correo.trim(),
         mensaje: f.mensaje.trim() || undefined,
       });
-      toast.success(`¡Listo! Un ejecutivo de ${brand.name} te contactará pronto.`);
+      toast.success(
+        whatsapp
+          ? "Te abrimos WhatsApp con tu mensaje listo: solo tócale «Enviar»."
+          : `¡Listo! Un ejecutivo de ${brand.name} te contactará pronto.`,
+      );
       setAbierto(false);
     } catch (e) {
       toast.error(mensajeError(e));
@@ -117,6 +132,16 @@ export function SolicitudActivacion({
           >
             Corregir mis datos
           </button>
+          {whatsapp && (
+            <a
+              className="inline-flex items-center gap-1 font-semibold text-secondary hover:underline"
+              href={urlWhatsapp(whatsapp, mensajeWhatsapp({ servicio, ...s! }))}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <MessageCircle size={14} /> Escribir por WhatsApp
+            </a>
+          )}
         </div>
       ) : (
         <BtnOutline type="button" onClick={abrir}>
@@ -129,7 +154,9 @@ export function SolicitudActivacion({
         onClose={() => setAbierto(false)}
         title={titulo}
         description={descripcion}
-        submitLabel={pendiente ? "Actualizar solicitud" : "Enviar solicitud"}
+        submitLabel={
+          whatsapp ? "Enviar por WhatsApp" : pendiente ? "Actualizar solicitud" : "Enviar solicitud"
+        }
         isSubmitting={enviar.isPending}
         onSubmit={mandar}
       >
@@ -172,7 +199,30 @@ export function SolicitudActivacion({
             onChange={(e) => setF({ ...f, mensaje: e.target.value })}
           />
         </div>
+        {whatsapp && <NotaWhatsapp numero={whatsapp} />}
       </FormDialog>
     </>
+  );
+}
+
+/** Nota con el número de WhatsApp de atención, para escribir cuando quiera. */
+export function NotaWhatsapp({ numero }: { numero: string }) {
+  return (
+    <p className="flex items-start gap-2 rounded-sm bg-success-bg px-3 py-2 text-xs text-black-600">
+      <MessageCircle size={15} className="mt-px shrink-0 text-success" />
+      <span>
+        Al tocar «Enviar por WhatsApp» se abre WhatsApp con tu mensaje listo para enviar. También
+        puedes escribirnos cuando quieras al{" "}
+        <a
+          className="font-semibold text-black-800 underline"
+          href={`https://wa.me/${numero}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {formatoWhatsapp(numero)}
+        </a>
+        .
+      </span>
+    </p>
   );
 }

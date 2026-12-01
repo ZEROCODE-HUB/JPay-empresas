@@ -6,9 +6,7 @@ import { clienteDeConexion, type ConexionActiva } from "./conexiones.ts";
 
 type Tx = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" && v ? v : null);
-const n = (
-  v: unknown,
-) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v ?? NaN));
+const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v ?? NaN));
 
 /** Fila de `pagos` para una transacción de terminal (o null si no es un cobro de terminal pagado). */
 export function pagoDeTerminal(t: Tx) {
@@ -23,10 +21,7 @@ export function pagoDeTerminal(t: Tx) {
   const cargo = Array.isArray(t.charges) ? ((t.charges[0] ?? {}) as Tx) : {};
   const metodo = (cargo.method ?? {}) as Tx;
   const pos = (t.pos_information ?? {}) as Tx;
-  const tarjeta = [
-    s(metodo.brand),
-    s(metodo.last4) ? `•••• ${metodo.last4}` : null,
-  ]
+  const tarjeta = [s(metodo.brand), s(metodo.last4) ? `•••• ${metodo.last4}` : null]
     .filter(Boolean)
     .join(" ");
   return {
@@ -44,9 +39,7 @@ export function pagoDeTerminal(t: Tx) {
       estado: "pagado",
       estado_proveedor: "paid",
       neto_proveedor: Number.isFinite(neto) ? neto : null,
-      comision_proveedor: Number.isFinite(neto)
-        ? Math.round((total - neto) * 100) / 100
-        : null,
+      comision_proveedor: Number.isFinite(neto) ? Math.round((total - neto) * 100) / 100 : null,
       pagador_nombre: tarjeta || null,
       referencia: s(t.reference),
       pagado_at: s(t.created_at) ?? new Date().toISOString(),
@@ -82,20 +75,19 @@ export async function importarCobrosTerminal(
     .from("pagos")
     .select("proveedor_orden_id")
     .eq("proveedor", "ecartpay")
-    .in("proveedor_orden_id", nuevos.map((p) => p.orden));
+    .in(
+      "proveedor_orden_id",
+      nuevos.map((p) => p.orden),
+    );
   const existentes = new Set((ya ?? []).map((p) => p.proveedor_orden_id));
   const faltan = nuevos.filter((p) => !existentes.has(p.orden));
   if (!faltan.length) return 0;
 
-  const externas = [
-    ...new Set(faltan.map((p) => p.caja_externa).filter(Boolean)),
-  ] as string[];
+  const externas = [...new Set(faltan.map((p) => p.caja_externa).filter(Boolean))] as string[];
   const { data: cajas } = externas.length
     ? await sb.from("cajas").select("id, id_externo").in("id_externo", externas)
     : { data: [] };
-  const cajaPorExterna = new Map(
-    (cajas ?? []).map((k) => [k.id_externo, k.id]),
-  );
+  const cajaPorExterna = new Map((cajas ?? []).map((k) => [k.id_externo, k.id]));
 
   const { error } = await sb.from("pagos").upsert(
     faltan.map((p) => ({
@@ -104,9 +96,7 @@ export async function importarCobrosTerminal(
       comercio_id: c.comercioId,
       cliente_legajo: c.clienteLegajo,
       entorno: c.entorno,
-      caja_id: p.caja_externa
-        ? (cajaPorExterna.get(p.caja_externa) ?? null)
-        : null,
+      caja_id: p.caja_externa ? (cajaPorExterna.get(p.caja_externa) ?? null) : null,
     })),
     { onConflict: "proveedor,proveedor_orden_id", ignoreDuplicates: true },
   );
@@ -129,9 +119,7 @@ export async function conexionesEcartPayActivas(sb: SupabaseClient) {
     entorno: d.entorno as ConexionActiva["entorno"],
     publicId: d.public_id as string,
     clienteLegajo:
-      ((d.comercios as unknown as { legajo?: string } | null)?.legajo as
-        | string
-        | undefined) ??
-        null,
+      ((d.comercios as unknown as { legajo?: string } | null)?.legajo as string | undefined) ??
+      null,
   }));
 }

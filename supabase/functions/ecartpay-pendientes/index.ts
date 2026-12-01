@@ -6,18 +6,8 @@
 //   4 minutos (`reservar_tarea`), así que no hace falta un secreto para llamarla.
 // - { evento_id }: reprocesa un aviso de `webhook_eventos` (botón "Reprocesar"; solo admins).
 
-import {
-  esAdmin,
-  handler,
-  HttpError,
-  json,
-  readJson,
-  serviceClient,
-} from "../_shared/http.ts";
-import {
-  conexionesEcartPayActivas,
-  importarCobrosTerminal,
-} from "../_shared/cobros-terminal.ts";
+import { esAdmin, handler, HttpError, json, readJson, serviceClient } from "../_shared/http.ts";
+import { conexionesEcartPayActivas, importarCobrosTerminal } from "../_shared/cobros-terminal.ts";
 import { confirmarPago, procesarEvento } from "../_shared/pagos.ts";
 import {
   contextoDeFila,
@@ -29,9 +19,10 @@ const LOTE = 25;
 
 Deno.serve(
   handler(async (req) => {
-    const body = req.headers.get("content-length") === "0"
-      ? {}
-      : await readJson<{ evento_id?: string }>(req).catch(() => ({}));
+    const body =
+      req.headers.get("content-length") === "0"
+        ? {}
+        : await readJson<{ evento_id?: string }>(req).catch(() => ({}));
     const sb = serviceClient();
 
     if (body.evento_id) {
@@ -97,27 +88,24 @@ Deno.serve(
         clave = "error";
         // Se corre al final de la fila: un pago que falla siempre (p. ej. conexión desconectada)
         // no tapa a los demás.
-        await sb.from("pagos").update({ updated_at: new Date().toISOString() })
-          .eq("id", id);
+        await sb.from("pagos").update({ updated_at: new Date().toISOString() }).eq("id", id);
       }
       resumen[clave] = (resumen[clave] ?? 0) + 1;
     }
     // Suscripciones y domiciliaciones: las que quedaron sin respuesta al crearse y las abiertas que
     // no se sincronizan hace más de 6 horas (por si se perdió un aviso).
     const hace6h = new Date(ahora - 6 * 3_600_000).toISOString();
-    for (
-      const [tabla, abiertos] of [
-        ["suscripciones", ["activa", "pausada"]],
-        ["domiciliaciones", ["created", "active", "pending"]],
-      ] as const
-    ) {
+    for (const [tabla, abiertos] of [
+      ["suscripciones", ["activa", "pausada"]],
+      ["domiciliaciones", ["created", "active", "pending"]],
+    ] as const) {
       const { data: filas } = await sb
         .from(tabla)
         .select("*")
         .or(
-          `estado.eq.creando,and(estado.in.(${
-            abiertos.join(",")
-          }),or(sincronizada_at.is.null,sincronizada_at.lt.${hace6h}))`,
+          `estado.eq.creando,and(estado.in.(${abiertos.join(
+            ",",
+          )}),or(sincronizada_at.is.null,sincronizada_at.lt.${hace6h}))`,
         )
         .lt("created_at", new Date(ahora - 2 * 60_000).toISOString())
         .order("updated_at")
@@ -131,8 +119,7 @@ Deno.serve(
           resumen[tabla] = (resumen[tabla] ?? 0) + 1;
         } catch {
           resumen[`${tabla}_error`] = (resumen[`${tabla}_error`] ?? 0) + 1;
-          await sb.from(tabla).update({ updated_at: new Date().toISOString() })
-            .eq("id", fila.id);
+          await sb.from(tabla).update({ updated_at: new Date().toISOString() }).eq("id", fila.id);
         }
       }
     }
@@ -142,11 +129,10 @@ Deno.serve(
     try {
       for (const c of await conexionesEcartPayActivas(sb)) {
         try {
-          resumen.cobros_terminal = (resumen.cobros_terminal ?? 0) +
-            (await importarCobrosTerminal(sb, c));
+          resumen.cobros_terminal =
+            (resumen.cobros_terminal ?? 0) + (await importarCobrosTerminal(sb, c));
         } catch (e) {
-          resumen.cobros_terminal_error = (resumen.cobros_terminal_error ?? 0) +
-            1;
+          resumen.cobros_terminal_error = (resumen.cobros_terminal_error ?? 0) + 1;
           errorTerminal = String((e as Error).message ?? e).slice(0, 200);
         }
       }
@@ -159,10 +145,7 @@ Deno.serve(
       ...resumen,
       ...(errorTerminal ? { errorTerminal } : {}),
     };
-    await sb.from("tareas_programadas").update({ resultado }).eq(
-      "nombre",
-      "ecartpay-pendientes",
-    );
+    await sb.from("tareas_programadas").update({ resultado }).eq("nombre", "ecartpay-pendientes");
     return json({ ok: true, ...resultado });
   }),
 );

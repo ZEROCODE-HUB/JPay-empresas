@@ -14,6 +14,38 @@ export type ServicioContacto =
   | "lotes_spei"
   | "cobros_spei";
 
+/** Cómo se llama cada servicio para el cliente. */
+export const NOMBRE_SERVICIO: Record<ServicioContacto, string> = {
+  domiciliacion: "Domiciliación",
+  cobros_tarjeta: "Cobros con tarjeta",
+  cuenta_spei: "Cuenta SPEI (CLABE)",
+  soporte: "Soporte",
+  dolares: "Cuenta en dólares",
+  lotes_spei: "Transferencias por lote",
+  cobros_spei: "Cobros por SPEI con CLABE única",
+};
+
+/** Mensaje que se arma para WhatsApp con los datos del formulario. */
+export function mensajeWhatsapp(v: {
+  servicio: ServicioContacto;
+  nombre: string;
+  telefono: string;
+  correo: string;
+  mensaje?: string | null;
+}): string {
+  return [
+    `Hola, soy ${v.nombre.trim()}.`,
+    v.servicio === "soporte"
+      ? "Necesito ayuda con mi cuenta."
+      : `Quiero activar: ${NOMBRE_SERVICIO[v.servicio]}.`,
+    `Teléfono: ${v.telefono.trim()}`,
+    `Correo: ${v.correo.trim()}`,
+    v.mensaje?.trim() ? `Comentarios: ${v.mensaje.trim()}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 export type SolicitudContacto = {
   id: string;
   nombre: string;

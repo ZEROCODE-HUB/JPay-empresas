@@ -4,7 +4,9 @@ import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BtnPrimary, Card, Input, Label } from "@/components/portal-shell";
 import { useClienteSesion } from "@/hooks/useCuenta";
-import { getUltimaSolicitud, solicitarContacto } from "@/lib/api/solicitudes";
+import { getUltimaSolicitud, mensajeWhatsapp, solicitarContacto } from "@/lib/api/solicitudes";
+import { urlWhatsapp, useWhatsappSoporte } from "@/lib/api/whatsapp";
+import { NotaWhatsapp } from "@/features/integraciones/components/SolicitudActivacion";
 import { formatDateTime } from "@/shared/format";
 import { brand } from "@/brand/brand";
 
@@ -22,6 +24,7 @@ export function SolicitudDomiciliacion() {
   const [f, setF] = useState({ nombre: "", telefono: "", correo: "", mensaje: "" });
   const [err, setErr] = useState<Record<string, string>>({});
   const [editando, setEditando] = useState(false);
+  const whatsapp = useWhatsappSoporte().data ?? null;
 
   // Prellenado: la solicitud abierta (si hay) o los datos de la cuenta.
   useEffect(() => {
@@ -53,7 +56,11 @@ export function SolicitudDomiciliacion() {
         mensaje: f.mensaje.trim() || undefined,
       }),
     onSuccess: () => {
-      toast.success(`¡Listo! Un ejecutivo de ${brand.name} te contactará pronto.`);
+      toast.success(
+        whatsapp
+          ? "Te abrimos WhatsApp con tu mensaje listo: solo tócale «Enviar»."
+          : `¡Listo! Un ejecutivo de ${brand.name} te contactará pronto.`,
+      );
       setEditando(false);
       void qc.invalidateQueries({ queryKey: KEY });
     },
@@ -128,7 +135,15 @@ export function SolicitudDomiciliacion() {
         className="mt-4 space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (validar()) enviar.mutate();
+          if (!validar()) return;
+          if (whatsapp) {
+            window.open(
+              urlWhatsapp(whatsapp, mensajeWhatsapp({ servicio: "domiciliacion", ...f })),
+              "_blank",
+              "noopener,noreferrer",
+            );
+          }
+          enviar.mutate();
         }}
       >
         <div>
@@ -178,9 +193,10 @@ export function SolicitudDomiciliacion() {
             onChange={(e) => setF({ ...f, mensaje: e.target.value })}
           />
         </div>
+        {whatsapp && <NotaWhatsapp numero={whatsapp} />}
         <div className="flex items-center gap-3 pt-1">
           <BtnPrimary type="submit" disabled={enviar.isPending}>
-            {enviar.isPending ? "Enviando…" : "Enviar"}
+            {enviar.isPending ? "Enviando…" : whatsapp ? "Enviar por WhatsApp" : "Enviar"}
           </BtnPrimary>
           {editando && (
             <button

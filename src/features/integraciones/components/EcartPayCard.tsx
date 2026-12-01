@@ -49,7 +49,7 @@ export function EcartPayCard({ comercioId }: { comercioId: string }) {
     m.suscripciones && "Suscripciones: cobros recurrentes a la tarjeta de tus clientes.",
     m.domiciliacion &&
       "Domiciliación: cargos recurrentes a la cuenta bancaria de tus clientes, con su autorización.",
-    m.pos && "Puntos físicos: sucursales, cajas y terminales para cobrar en tu local.",
+    m.pos && "Terminal Punto de Venta: cobra con tarjeta en tu local, por sucursal y caja.",
     m.retiros_proveedor && `Retiros: lo que cobras llega a tu cuenta ${brand.name}.`,
     "Reembolsos, contracargos y reportes de todo lo cobrado.",
   ].filter((x): x is string => typeof x === "string");

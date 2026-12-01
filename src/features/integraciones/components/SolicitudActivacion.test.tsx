@@ -4,6 +4,7 @@ import { SolicitudActivacion } from "./SolicitudActivacion";
 
 const enviar = vi.fn();
 let ultima: { data: unknown } = { data: null };
+let whatsapp: string | null = null;
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/useCuenta", () => ({
@@ -20,6 +21,11 @@ vi.mock("@/hooks/useSolicitudes", () => ({
   useSolicitarContacto: () => ({ mutateAsync: enviar, isPending: false }),
 }));
 
+vi.mock("@/lib/api/whatsapp", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/whatsapp")>()),
+  useWhatsappSoporte: () => ({ data: whatsapp }),
+}));
+
 const props = {
   servicio: "cobros_tarjeta" as const,
   comercioId: "com-1",
@@ -31,6 +37,7 @@ const props = {
 beforeEach(() => {
   enviar.mockReset().mockResolvedValue(undefined);
   ultima = { data: null };
+  whatsapp = null;
 });
 afterEach(cleanup);
 
@@ -94,5 +101,20 @@ describe("SolicitudActivacion", () => {
     fireEvent.click(screen.getByRole("button", { name: "Corregir mis datos" }));
     expect((screen.getByLabelText("Nombre") as HTMLInputElement).value).toBe("Ana");
     expect(screen.getByRole("button", { name: "Actualizar solicitud" })).toBeTruthy();
+  });
+
+  it("con WhatsApp configurado abre WhatsApp con el mensaje y deja la solicitud", async () => {
+    whatsapp = "5215511112222";
+    const abrir = vi.spyOn(window, "open").mockReturnValue(null);
+    render(<SolicitudActivacion {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: /Contactar a soporte/ }));
+    expect(screen.getByText("+52 55 1111 2222")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar por WhatsApp" }));
+
+    await waitFor(() => expect(enviar).toHaveBeenCalledTimes(1));
+    const url = String(abrir.mock.calls[0][0]);
+    expect(url.startsWith("https://wa.me/5215511112222?text=")).toBe(true);
+    expect(decodeURIComponent(url)).toContain("Quiero activar: Cobros con tarjeta.");
+    abrir.mockRestore();
   });
 });

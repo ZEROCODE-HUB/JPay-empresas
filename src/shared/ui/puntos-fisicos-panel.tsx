@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { CreditCard, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { Badge, BtnOutline, BtnPrimary, Card, PageHeader } from "@/components/portal-shell";
+import { Badge, BtnOutline, Card, PageHeader } from "@/components/portal-shell";
+import { CobrosTerminalCard } from "./cobros-terminal";
 import {
   usePuntosFisicos,
   usePuntosFisicosMutaciones,
@@ -11,6 +12,12 @@ import {
 import { ConfirmDialog } from "./confirm-dialog";
 import { CajaDialog, SucursalDialog } from "./puntos-fisicos-formularios";
 import { SucursalCard } from "./sucursal-card";
+
+const PASOS = [
+  ["1", "Crea tu sucursal", "El local donde cobras, con sus cajas."],
+  ["2", "Asigna la terminal", "Elige en qué caja está cada terminal."],
+  ["3", "Cobra", "Tus cobros aparecen aquí en unos minutos."],
+] as const;
 
 type Baja = { tipo: "sucursal"; s: Sucursal } | { tipo: "caja"; c: Caja };
 
@@ -47,13 +54,20 @@ export function PuntosFisicosPanel({
     m.sincronizar.mutate(undefined, {
       onSuccess: (r) =>
         toast.success(
-          `Sincronizado: ${r.sucursales} sucursales, ${r.cajas} cajas, ${r.terminales} terminales`,
+          `Actualizado: ${r.sucursales} sucursales, ${r.cajas} cajas, ${r.terminales} terminales`,
         ),
       onError: avisar,
     });
 
   const sucursales = data?.sucursales ?? [];
   const terminales = data?.terminales ?? [];
+  // Dónde está cada terminal (sucursal › caja).
+  const ubicacion = new Map<string, { sucursal: string; caja: string }>();
+  for (const s of sucursales) {
+    for (const c of s.cajas) {
+      if (c.terminal_id) ubicacion.set(c.terminal_id, { sucursal: s.nombre, caja: c.nombre });
+    }
+  }
 
   return (
     <>
@@ -61,79 +75,124 @@ export function PuntosFisicosPanel({
         title={titulo}
         description={descripcion}
         action={
-          <div className="flex gap-2">
-            <BtnOutline onClick={sincronizar} disabled={ocupado}>
-              <RefreshCw size={15} className={m.sincronizar.isPending ? "animate-spin" : ""} />
-              Sincronizar
-            </BtnOutline>
-            <BtnPrimary onClick={() => setSucursalForm({ s: null })} disabled={ocupado}>
-              <Plus size={15} /> Nueva sucursal
-            </BtnPrimary>
-          </div>
+          <BtnOutline onClick={sincronizar} disabled={ocupado}>
+            <RefreshCw size={15} className={m.sincronizar.isPending ? "animate-spin" : ""} />
+            Actualizar
+          </BtnOutline>
         }
       />
 
       {isLoading ? (
         <Card className="text-sm text-muted-foreground">Cargando…</Card>
       ) : error ? (
-        <Card className="text-sm text-danger-600">No se pudieron cargar los puntos físicos.</Card>
+        <Card className="text-sm text-danger-600">No se pudo cargar la información.</Card>
       ) : (
-        <div className="space-y-4">
-          {sucursales.length === 0 && (
-            <Card className="text-sm text-muted-foreground">
-              Todavía no hay sucursales. Crea una o sincroniza las que ya tengas en tu cuenta de
-              cobros con tarjeta.
-            </Card>
-          )}
-          {sucursales.map((s) => (
-            <SucursalCard
-              key={s.id}
-              sucursal={s}
-              terminales={terminales}
-              ocupado={ocupado}
-              onEditar={() => setSucursalForm({ s })}
-              onBorrar={() => setBaja({ tipo: "sucursal", s })}
-              onNuevaCaja={() => setCajaForm({ sucursalId: s.id, c: null })}
-              onEditarCaja={(c) => setCajaForm({ sucursalId: s.id, c })}
-              onBorrarCaja={(c) => setBaja({ tipo: "caja", c })}
-              onVincular={(c, terminalId) =>
-                m.vincular.mutate(
-                  { cajaId: c.id, terminalId },
-                  {
-                    onSuccess: () =>
-                      toast.success(terminalId ? "Terminal vinculada" : "Terminal desvinculada"),
-                    onError: avisar,
-                  },
-                )
-              }
-            />
-          ))}
+        <div className="space-y-8">
+          <ol className="grid gap-3 sm:grid-cols-3 text-sm">
+            {PASOS.map(([n, t, d]) => (
+              <li key={n} className="flex gap-3 rounded-md border border-black-100 bg-white p-4">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-500 text-xs font-bold text-primary-foreground">
+                  {n}
+                </span>
+                <span>
+                  <span className="block font-semibold">{t}</span>
+                  <span className="text-xs text-muted-foreground">{d}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
 
-          <Card>
-            <h2 className="font-semibold">Terminales</h2>
-            <p className="text-xs text-muted-foreground mt-1">
-              Las terminales asignadas a la cuenta. Vincula cada una a una caja: al hacerlo queda en modo punto de venta.
-            </p>
-            {terminales.length === 0 ? (
-              <p className="mt-3 text-sm text-muted-foreground">
-                No hay terminales en la cuenta. Cuando se asigne una, toca "Sincronizar".
+          <CobrosTerminalCard comercioId={comercioId} sucursales={sucursales} />
+
+          <section className="space-y-3">
+            <div>
+              <h2 className="font-semibold text-lg">Mis terminales</h2>
+              <p className="text-xs text-muted-foreground">
+                Las terminales de tu cuenta y la caja donde está cada una. Para cambiarla, elige
+                otra caja en «Sucursales y cajas».
               </p>
-            ) : (
-              <ul className="mt-3 divide-y divide-border text-sm">
-                {terminales.map((t) => (
-                  <li key={t.id} className="py-2 flex items-center justify-between gap-3">
-                    <span className="font-mono text-xs">{t.serie ?? t.id_externo}</span>
-                    <Badge tone={t.es_punto_venta ? "success" : "neutral"}>
-                      {t.es_punto_venta ? "Punto de venta" : "Independiente"}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
+            </div>
+            <Card className="p-0">
+              {terminales.length === 0 ? (
+                <p className="p-6 text-sm text-muted-foreground">
+                  Todavía no tienes terminales. Cuando te entreguen una, toca «Actualizar».
+                </p>
+              ) : (
+                <ul className="divide-y divide-border text-sm">
+                  {terminales.map((t) => {
+                    const lugar = ubicacion.get(t.id);
+                    return (
+                      <li
+                        key={t.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                      >
+                        <span className="flex items-center gap-3">
+                          <CreditCard size={18} className="text-black-400" />
+                          <span>
+                            <span className="block font-medium">
+                              Terminal {t.serie ?? t.id_externo}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {lugar
+                                ? `${lugar.sucursal} › ${lugar.caja}`
+                                : "Sin asignar a una caja"}
+                            </span>
+                          </span>
+                        </span>
+                        <Badge tone={lugar ? "success" : "warn"}>
+                          {lugar ? "Lista para cobrar" : "Falta asignarla"}
+                        </Badge>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Card>
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-semibold text-lg">Sucursales y cajas</h2>
+                <p className="text-xs text-muted-foreground">
+                  Tus locales y sus cajas. En cada caja eliges la terminal que usa.
+                </p>
+              </div>
+              <BtnOutline onClick={() => setSucursalForm({ s: null })} disabled={ocupado}>
+                <Plus size={15} /> Nueva sucursal
+              </BtnOutline>
+            </div>
+            {sucursales.length === 0 && (
+              <Card className="text-sm text-muted-foreground">
+                Todavía no tienes sucursales. Crea la primera con «Nueva sucursal».
+              </Card>
             )}
-          </Card>
-          <p className="text-xs text-muted-foreground">
-            Cobrar desde una caja todavía no está disponible.
-          </p>
+            {sucursales.map((s) => (
+              <SucursalCard
+                key={s.id}
+                sucursal={s}
+                terminales={terminales}
+                ocupado={ocupado}
+                onEditar={() => setSucursalForm({ s })}
+                onBorrar={() => setBaja({ tipo: "sucursal", s })}
+                onNuevaCaja={() => setCajaForm({ sucursalId: s.id, c: null })}
+                onEditarCaja={(c) => setCajaForm({ sucursalId: s.id, c })}
+                onBorrarCaja={(c) => setBaja({ tipo: "caja", c })}
+                onVincular={(c, terminalId) =>
+                  m.vincular.mutate(
+                    { cajaId: c.id, terminalId },
+                    {
+                      onSuccess: () =>
+                        toast.success(
+                          terminalId ? "Terminal asignada" : "Terminal quitada de la caja",
+                        ),
+                      onError: avisar,
+                    },
+                  )
+                }
+              />
+            ))}
+          </section>
         </div>
       )}
 

@@ -95,7 +95,12 @@ const NAV: NavItem[] = [
         label: "Domiciliación",
         icon: CalendarClock,
       },
-      { to: "/app/puntos-fisicos", label: "Puntos físicos", icon: MapPinned, modulo: "pos" },
+      {
+        to: "/app/puntos-fisicos",
+        label: "Terminal Punto de Venta",
+        icon: MapPinned,
+        modulo: "pos",
+      },
     ],
   },
   {

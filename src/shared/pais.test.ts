@@ -54,7 +54,7 @@ describe("módulos por país", () => {
   type Item = { label: string; modulo?: Modulo; items?: Item[] };
   const menu: Item[] = [
     { label: "Inicio" },
-    { label: "Puntos físicos", modulo: "pos" },
+    { label: "Terminal Punto de Venta", modulo: "pos" },
     { label: "Facturas", modulo: "cfdi" },
     {
       label: "Cobros",
@@ -71,7 +71,7 @@ describe("módulos por país", () => {
   it("oculta lo que el país no tiene, y los grupos vacíos desaparecen", () => {
     expect(etiquetas(filtrarPorModulo(menu, PAISES.MX))).toEqual([
       "Inicio",
-      "Puntos físicos",
+      "Terminal Punto de Venta",
       "Cobros[Suscripciones,Domiciliación]",
     ]);
   });

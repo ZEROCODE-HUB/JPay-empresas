@@ -126,6 +126,49 @@ export async function accionPos<T = { ok: boolean }>(
   return data as T;
 }
 
+/** Cobro hecho en una terminal (lo trae la tarea `ecartpay-pendientes` a `pagos`). */
+export type CobroTerminal = {
+  id: string;
+  fecha: string;
+  monto: number;
+  reembolsado: number;
+  estado: string;
+  tarjeta: string | null;
+  terminal: string | null;
+  cajaId: string | null;
+};
+
+/** Cobros con terminal del comercio de los últimos 90 días, los más recientes primero. */
+export async function listCobrosTerminal(comercioId: string): Promise<CobroTerminal[]> {
+  const sb = requireSupabase();
+  const desde = new Date(Date.now() - 90 * 86_400_000).toISOString();
+  const { data, error } = await sb
+    .from("pagos")
+    .select(
+      "id, monto, monto_reembolsado, estado, pagado_at, created_at, pagador_nombre, caja_id, respuesta",
+    )
+    .eq("comercio_id", comercioId)
+    .eq("proveedor", "ecartpay")
+    .like("idempotency_key", "pos:%")
+    .gte("created_at", desde)
+    .order("created_at", { ascending: false })
+    .limit(1000);
+  if (error) throw new DataAccessError(error);
+  return (data ?? []).map((p) => {
+    const r = (p.respuesta ?? {}) as Record<string, unknown>;
+    return {
+      id: p.id,
+      fecha: p.pagado_at ?? p.created_at,
+      monto: Number(p.monto),
+      reembolsado: Number(p.monto_reembolsado ?? 0),
+      estado: p.estado,
+      tarjeta: p.pagador_nombre,
+      terminal: typeof r.terminal === "string" ? r.terminal : null,
+      cajaId: p.caja_id,
+    };
+  });
+}
+
 // ── Hooks ──────────────────────────────────────────────────────────────────────
 
 const KEY = ["puntos-fisicos"] as const;
@@ -135,6 +178,15 @@ export function usePuntosFisicos(comercioId: string | null) {
     queryKey: [...KEY, comercioId],
     queryFn: () => listPuntosFisicos(comercioId as string),
     enabled: !!comercioId,
+  });
+}
+
+export function useCobrosTerminal(comercioId: string | null) {
+  return useQuery({
+    queryKey: [...KEY, "cobros", comercioId],
+    queryFn: () => listCobrosTerminal(comercioId as string),
+    enabled: !!comercioId,
+    refetchInterval: 60_000,
   });
 }
 
