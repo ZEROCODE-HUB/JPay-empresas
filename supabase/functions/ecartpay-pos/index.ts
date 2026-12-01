@@ -30,6 +30,8 @@ type Body = Record<string, unknown> & { accion?: string; comercio_id?: string };
 type Ctx = { sb: SupabaseClient; ecart: EcartPayCliente; comercioId: string };
 
 const ahora = () => new Date().toISOString();
+const quitarNulos = <T extends Record<string, unknown>>(o: T): Partial<T> =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== false)) as Partial<T>;
 const texto = (v: unknown, max = 200) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
 
@@ -319,10 +321,18 @@ async function vincularTerminal(ctx: Ctx, b: Body, vincular: boolean) {
   if (typeof terminalId !== "string") throw new HttpError(400, "Falta la terminal");
   const { data: t } = await ctx.sb
     .from("terminales")
-    .select("id, id_externo, comercio_id")
+    .select("id, id_externo, comercio_id, es_punto_venta")
     .eq("id", terminalId)
     .maybeSingle();
   if (!t || t.comercio_id !== ctx.comercioId) throw new HttpError(404, "Terminal inexistente");
+  if (vincular && !t.es_punto_venta) {
+    // Solo una terminal en modo punto de venta se puede asignar a una caja.
+    await ctx.ecart.request("PUT", `/api/pos/terminals/${t.id_externo}/enable-pos`);
+    await ctx.sb
+      .from("terminales")
+      .update({ es_punto_venta: true, modo: "POINT_OF_SALE", updated_at: ahora() })
+      .eq("id", t.id);
+  }
   await ctx.ecart.request(
     "PUT",
     `/api/pos/sales-registers/${caja.id_externo}/${vincular ? "link" : "unlink"}-terminal`,
@@ -368,11 +378,22 @@ async function modoTerminal(ctx: Ctx, b: Body) {
 /** Trae sucursales, cajas y terminales de Ecart Pay (lo creado desde su panel) y las alinea. */
 async function sincronizar(ctx: Ctx) {
   const { sb, ecart, comercioId } = ctx;
-  const [branches, registers, terminals] = await Promise.all([
+  const [branches, registers, todas, enPuntoVenta] = await Promise.all([
     listarTodo(ecart, "/api/pos/branches"),
     listarTodo(ecart, "/api/pos/sales-registers"),
+    // Todas las terminales asignadas a la cuenta (una recién entregada viene sin modo punto de
+    // venta y no aparece en el listado de abajo).
+    listarTodo(ecart, "/api/pos/terminals"),
     listarTodo(ecart, "/api/pos/terminals/point-of-sale", { status: "active" }),
   ]);
+  // Lo del listado de punto de venta (modo y caja) manda sobre el general.
+  const porId = new Map<string, ReturnType<typeof terminalDeEcart>>();
+  for (const t of [...todas, ...enPuntoVenta].map(terminalDeEcart)) {
+    if (!t.id_externo) continue;
+    const previa = porId.get(t.id_externo);
+    porId.set(t.id_externo, previa ? { ...previa, ...quitarNulos(t) } : t);
+  }
+  const terminals = [...porId.values()];
 
   const sucursales = branches.map(sucursalDeEcart).filter((s) => s.id_externo);
   if (sucursales.length) {
@@ -406,7 +427,7 @@ async function sincronizar(ctx: Ctx) {
     .eq("comercio_id", comercioId);
   const sucPorExterno = new Map((locales ?? []).map((s) => [s.id_externo, s.id]));
 
-  const terms = terminals.map(terminalDeEcart).filter((t) => t.id_externo);
+  const terms = terminals;
   if (terms.length) {
     const { error } = await sb.from("terminales").upsert(
       terms.map(({ caja_externa: _c, ...t }) => ({

@@ -561,16 +561,21 @@ export function cajaDeEcart(r: Record<string, unknown>): CajaLocal & {
   };
 }
 
-/** Campos locales de una terminal de Ecart Pay (GET /api/pos/terminals/point-of-sale). */
+/**
+ * Campos locales de una terminal de Ecart Pay. Sirve para los dos listados:
+ * GET /api/pos/terminals (todas las asignadas a la cuenta, `status: "Active"`) y
+ * GET /api/pos/terminals/point-of-sale (solo las que ya están en modo punto de venta).
+ */
 export function terminalDeEcart(t: Record<string, unknown>) {
   const s = (v: unknown) => (typeof v === "string" && v ? v : null);
   const caja = (t.sales_register ?? null) as Record<string, unknown> | null;
+  const modo = s(t.operating_mode);
   return {
     id_externo: String(t._id ?? t.id ?? ""),
-    serie: s(t.serial_number),
-    modo: s(t.operating_mode),
-    es_punto_venta: t.is_point_of_sale === true,
-    estado: s(t.status),
+    serie: s(t.serial_number) ?? s(t.device_id),
+    modo,
+    es_punto_venta: t.is_point_of_sale === true || modo === "POINT_OF_SALE",
+    estado: s(t.status)?.toLowerCase() ?? null,
     caja_externa: caja ? (s(caja._id) ?? s(caja.id)) : null,
   };
 }

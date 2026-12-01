@@ -112,7 +112,7 @@ export function PuntosFisicosPanel({
           <Card>
             <h2 className="font-semibold">Terminales</h2>
             <p className="text-xs text-muted-foreground mt-1">
-              Las terminales asignadas a la cuenta. Vincula cada una a una caja.
+              Las terminales asignadas a la cuenta. Vincula cada una a una caja: al hacerlo queda en modo punto de venta.
             </p>
             {terminales.length === 0 ? (
               <p className="mt-3 text-sm text-muted-foreground">

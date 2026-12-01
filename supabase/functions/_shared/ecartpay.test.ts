@@ -384,6 +384,24 @@ Deno.test("POS: caja y terminal", () => {
   assertEquals(local.terminal_externa, "t9");
   assertEquals(local.estado, "mantenimiento");
   assertEquals(local.copias_ticket, 2);
+  // Listado general (GET /api/pos/terminals): terminal recién asignada, sin modo punto de venta.
+  assertEquals(
+    terminalDeEcart({
+      id: "t1",
+      device_id: "1855010844",
+      serial_number: "1855010844",
+      model: "A920Pro",
+      status: "Active",
+    }),
+    {
+      id_externo: "t1",
+      serie: "1855010844",
+      modo: null,
+      es_punto_venta: false,
+      estado: "active",
+      caja_externa: null,
+    },
+  );
   assertEquals(
     terminalDeEcart({
       _id: "t9",
