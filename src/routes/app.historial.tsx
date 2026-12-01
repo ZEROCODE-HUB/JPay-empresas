@@ -1,4 +1,4 @@
-﻿import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Download, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { BtnOutline, BtnPrimary, PageHeader } from "@/components/portal-shell";
@@ -19,6 +19,14 @@ import {
   useVistaHistorial,
 } from "@/features/historial/hooks/useMovimientosHistorial";
 import { ErrorCarga } from "@/shared/ui/estado-carga";
+import { SeccionTabs } from "@/shared/ui/seccion-tabs";
+import { useState } from "react";
+import { CobrosTarjetaHistorial } from "@/features/historial/components/CobrosTarjetaHistorial";
+
+const CUENTAS = [
+  { id: "spei", label: "Cuenta SPEI" },
+  { id: "tarjeta", label: "Cobros con tarjeta y terminal" },
+] as const;
 
 // `?subcuenta=<nombre>` llega desde Subcuentas ("Ver historial") y preselecciona el filtro.
 export const Route = createFileRoute("/app/historial")({
@@ -41,6 +49,7 @@ function Page() {
   const grupos = useGruposTxid(mov.lineas);
   const comprobante = useComprobanteMovimiento(mov.cliente);
   const exportacion = useExportacionHistorial();
+  const [cuenta, setCuenta] = useState<(typeof CUENTAS)[number]["id"]>("spei");
 
   // Se exportan todos los movimientos filtrados, no solo la página visible.
   const lineasAExportar = async () => {
@@ -75,53 +84,67 @@ function Page() {
         title="Historial"
         description="Auditoría completa de movimientos con filtros, exportación y detalle de transacciones."
         action={
-          <div className="flex gap-2">
-            <BtnOutline onClick={() => void exportExcel()} disabled={exportacion.isPending}>
-              <FileSpreadsheet size={14} /> Excel
-            </BtnOutline>
-            <BtnPrimary onClick={() => void exportPDF()} disabled={exportacion.isPending}>
-              <Download size={14} /> PDF
-            </BtnPrimary>
-          </div>
+          cuenta === "spei" && (
+            <div className="flex gap-2">
+              <BtnOutline onClick={() => void exportExcel()} disabled={exportacion.isPending}>
+                <FileSpreadsheet size={14} /> Excel
+              </BtnOutline>
+              <BtnPrimary onClick={() => void exportPDF()} disabled={exportacion.isPending}>
+                <Download size={14} /> PDF
+              </BtnPrimary>
+            </div>
+          )
         }
       />
 
-      <VistaSelector vista={vista} subcuentas={mov.subcuentas} sinSubcuentas={mov.sinSubcuentas} />
+      <SeccionTabs tabs={CUENTAS} value={cuenta} onChange={setCuenta} />
 
-      {mov.error ? (
-        <div className="mb-6">
-          <ErrorCarga error={mov.error} onRetry={mov.reintentar} />
-        </div>
+      {cuenta === "tarjeta" ? (
+        <CobrosTarjetaHistorial />
       ) : (
-        <HistorialKpis totales={mov.totales} cargando={mov.cargando} />
-      )}
+        <>
+          <VistaSelector
+            vista={vista}
+            subcuentas={mov.subcuentas}
+            sinSubcuentas={mov.sinSubcuentas}
+          />
 
-      <FiltrosCard
-        f={filtros}
-        subcuentas={mov.subcuentas}
-        sinSubcuentas={mov.sinSubcuentas}
-        loading={mov.loading}
-        totalCount={mov.totalCount}
-        agrupar={grupos.agrupar}
-        onAgrupar={grupos.setAgrupar}
-        onExcel={() => void exportExcel()}
-        onPdf={() => void exportPDF()}
-      />
+          {mov.error ? (
+            <div className="mb-6">
+              <ErrorCarga error={mov.error} onRetry={mov.reintentar} />
+            </div>
+          ) : (
+            <HistorialKpis totales={mov.totales} cargando={mov.cargando} />
+          )}
 
-      {!mov.error && (
-        <MovimientosTabla
-          loading={mov.loading}
-          grupos={grupos}
-          page={filtros.page}
-          pageSize={PAGE_SIZE}
-          totalCount={mov.totalCount}
-          totalPages={mov.totalPages}
-          onPage={filtros.setPage}
-          onBuscarTxid={filtros.setBuscarTxid}
-          onVerDetalle={(l) => void comprobante.verDetalle(l)}
-          onDescargar={(l) => void comprobante.descargar(l)}
-          onCompartir={(l) => void comprobante.compartir(l)}
-        />
+          <FiltrosCard
+            f={filtros}
+            subcuentas={mov.subcuentas}
+            sinSubcuentas={mov.sinSubcuentas}
+            loading={mov.loading}
+            totalCount={mov.totalCount}
+            agrupar={grupos.agrupar}
+            onAgrupar={grupos.setAgrupar}
+            onExcel={() => void exportExcel()}
+            onPdf={() => void exportPDF()}
+          />
+
+          {!mov.error && (
+            <MovimientosTabla
+              loading={mov.loading}
+              grupos={grupos}
+              page={filtros.page}
+              pageSize={PAGE_SIZE}
+              totalCount={mov.totalCount}
+              totalPages={mov.totalPages}
+              onPage={filtros.setPage}
+              onBuscarTxid={filtros.setBuscarTxid}
+              onVerDetalle={(l) => void comprobante.verDetalle(l)}
+              onDescargar={(l) => void comprobante.descargar(l)}
+              onCompartir={(l) => void comprobante.compartir(l)}
+            />
+          )}
+        </>
       )}
 
       {comprobante.detalle && (
