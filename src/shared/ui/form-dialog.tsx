@@ -93,10 +93,11 @@ export function FormDialog({
               </BtnOutline>
             )}
             <BtnPrimary type="submit" className="flex-1" disabled={ocupado}>
+              {/* En <span>: si el traductor de Chrome reemplaza el texto suelto, React no puede insertar el spinner antes y se cae la página. */}
               {ocupado && (
                 <span className="inline-block w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin mr-2" />
               )}
-              {submitLabel}
+              <span>{submitLabel}</span>
             </BtnPrimary>
           </div>
         </form>

@@ -66,10 +66,11 @@ export function ConfirmDialog({
             onClick={handleConfirm}
             disabled={loading}
           >
+            {/* En <span>: si el traductor de Chrome reemplaza el texto suelto, React no puede insertar el spinner antes y se cae la página. */}
             {loading && (
               <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
             )}
-            {confirmLabel}
+            <span>{confirmLabel}</span>
           </BtnPrimary>
         </div>
       </div>
