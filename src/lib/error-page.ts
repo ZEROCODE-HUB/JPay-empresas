@@ -1,9 +1,13 @@
+import { TEXTOS_PAGINA_ERROR } from "@/shared/ui/pagina-error";
+
+const t = TEXTOS_PAGINA_ERROR.error;
+
 export function renderErrorPage(): string {
   return `<!doctype html>
 <html lang="es-MX">
   <head>
     <meta charset="utf-8" />
-    <title>No se pudo cargar la página</title>
+    <title>${t.titulo}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <style>
       body { font: 15px/1.5 system-ui, -apple-system, sans-serif; background: #fafafa; color: #111; display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
@@ -18,11 +22,11 @@ export function renderErrorPage(): string {
   </head>
   <body>
     <div class="card">
-      <h1>No se pudo cargar la página</h1>
-      <p>Algo falló de nuestro lado. Intenta recargar o vuelve al inicio.</p>
+      <h1>${t.titulo}</h1>
+      <p>${t.detalle}</p>
       <div class="actions">
-        <button class="primary" onclick="location.reload()">Intentar de nuevo</button>
-        <a class="secondary" href="/">Ir al inicio</a>
+        <button class="primary" onclick="location.reload()">${t.reintentar}</button>
+        <a class="secondary" href="/">${TEXTOS_PAGINA_ERROR.irAlInicio}</a>
       </div>
     </div>
   </body>
