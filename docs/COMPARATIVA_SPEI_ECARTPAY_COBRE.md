@@ -1,8 +1,10 @@
 # Cobro por SPEI: Ecart Pay vs. Cobre (R2P)
 
-Fecha: 2026-10-28. Estado: **conviven los dos** en el checkout del link de pago (decisión del
-2026-10-28: ofrecer ambos y decidir después cuál queda). Este documento junta lo necesario para
-esa decisión.
+Fecha: 2026-10-28. **Actualización 2026-12-11:** el link de pago se cobra **solo con Ecart Pay**
+(tarjeta, OXXO y SPEI de la orden); se quitó `CobreSpeiPagoCard` de `src/routes/p.$code.tsx` y solo
+crea links un comercio con Ecart Pay conectado (migración 1081). Cobre sigue para «Cobrar por SPEI»
+del portal; la tarjeta, el hook y la API del checkout con Cobre quedan en el repo sin usar, por si se
+vuelve atrás. Antes (2026-10-28) convivían los dos; este documento juntaba lo necesario para decidir.
 
 ## Cómo funciona cada uno hoy en JPay
 
