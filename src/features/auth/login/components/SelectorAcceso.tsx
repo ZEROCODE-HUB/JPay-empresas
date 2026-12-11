@@ -46,7 +46,7 @@ export function SelectorAcceso({
                 : "bg-white text-black-400 border border-black-100"
             }`}
           >
-            Persona Física
+            Persona física
           </button>
           <button
             type="button"
@@ -57,7 +57,7 @@ export function SelectorAcceso({
                 : "bg-white text-black-400 border border-black-100"
             }`}
           >
-            Persona Jurídica
+            Persona moral
           </button>
         </div>
       )}
