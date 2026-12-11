@@ -1,6 +1,4 @@
 import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import { applyPlugin } from "jspdf-autotable";
 import {
   medioPagoLabels,
   type DashboardKPI,
@@ -12,14 +10,10 @@ import {
 } from "@/lib/api/cobros-masivos";
 import { toResolvableLinkPagoUrl } from "@/lib/pay-url";
 import { formatMoney } from "@/shared/format";
+import { crearPdfMarca } from "@/shared/pdf-marca";
 import { COLUMNAS_PLANTILLA } from "./carga";
 import { ESTADO_LOTE_LABEL, REGISTRO_ESTADO_BADGE } from "./estados";
 import { porcentaje } from "./utils";
-
-// jspdf-autotable 5 ya no se engancha solo a jsPDF: sin esto `doc.autoTable` no existe.
-applyPlugin(jsPDF);
-
-type AutoTableDoc = jsPDF & { autoTable: (opts: Record<string, unknown>) => void };
 
 // ===== Plantilla de carga =====
 
@@ -133,29 +127,26 @@ export function exportarLotesExcel(lotes: LoteGestionRow[]) {
   XLSX.writeFile(wb, "cobros-masivos-lotes.xlsx");
 }
 
-export function exportarLotesPdf(lotes: LoteGestionRow[]) {
-  const doc = new jsPDF("landscape");
-  doc.text("Reporte de lotes - Cobros masivos", 14, 20);
+export async function exportarLotesPdf(lotes: LoteGestionRow[]) {
   const total = lotes.reduce((s, l) => s + l.montoTotal, 0);
   const cobrado = lotes.reduce((s, l) => s + l.montoCobrado, 0);
-  doc.text(
-    `Monto total: ${formatMoney(total)} | Cobrado: ${formatMoney(cobrado)} | Tasa: ${porcentaje(cobrado, total)}%`,
-    14,
-    30,
-  );
-  const body = lotes.map((l) => [
-    l.nombre,
-    ESTADO_LOTE_LABEL[l.estado],
-    `${l.progreso}%`,
-    formatMoney(l.montoTotal),
-    formatMoney(l.montoCobrado),
-  ]);
-  (doc as AutoTableDoc).autoTable({
-    startY: 38,
-    head: [["Nombre", "Estado", "Progreso", "Monto total", "Cobrado"]],
-    body,
+  const pdf = await crearPdfMarca({
+    titulo: "Reporte de lotes · Cobros masivos",
+    subtitulo: `Monto total: ${formatMoney(total)} · Cobrado: ${formatMoney(cobrado)} · Tasa: ${porcentaje(cobrado, total)}%`,
+    horizontal: true,
   });
-  doc.save("cobros-masivos-lotes.pdf");
+  pdf.tabla({
+    startY: pdf.inicioY,
+    head: [["Nombre", "Estado", "Progreso", "Monto total", "Cobrado"]],
+    body: lotes.map((l) => [
+      l.nombre,
+      ESTADO_LOTE_LABEL[l.estado],
+      `${l.progreso}%`,
+      formatMoney(l.montoTotal),
+      formatMoney(l.montoCobrado),
+    ]),
+  });
+  pdf.guardar("cobros-masivos-lotes.pdf");
 }
 
 // ===== Dashboard =====
@@ -195,20 +186,24 @@ export function exportarDashboardExcel(d: DatosDashboard, periodo: string) {
   XLSX.writeFile(wb, `cobros-masivos-dashboard-${periodo}.xlsx`);
 }
 
-export function exportarDashboardPdf(kpi: DashboardKPI, periodo: string) {
-  const doc = new jsPDF();
-  doc.text("Resumen - Cobros masivos", 14, 20);
-  doc.text(`Periodo: ${periodo}`, 14, 30);
-  const body = [
-    ["Total de lotes", String(kpi.totalLotes)],
-    ["En proceso", String(kpi.enProceso)],
-    ["Finalizados", String(kpi.finalizados)],
-    ["Con error", String(kpi.conError)],
-    ["Monto total", formatMoney(kpi.montoTotal)],
-    ["Monto cobrado", formatMoney(kpi.montoCobrado)],
-    ["Monto pendiente", formatMoney(kpi.montoPendiente)],
-    ["Tasa de cobranza", `${porcentaje(kpi.montoCobrado, kpi.montoTotal)}%`],
-  ];
-  (doc as AutoTableDoc).autoTable({ startY: 38, head: [["Metrica", "Valor"]], body });
-  doc.save(`cobros-masivos-dashboard-${periodo}.pdf`);
+export async function exportarDashboardPdf(kpi: DashboardKPI, periodo: string) {
+  const pdf = await crearPdfMarca({
+    titulo: "Resumen · Cobros masivos",
+    subtitulo: `Período: ${periodo}`,
+  });
+  pdf.tabla({
+    startY: pdf.inicioY,
+    head: [["Indicador", "Valor"]],
+    body: [
+      ["Total de lotes", String(kpi.totalLotes)],
+      ["En proceso", String(kpi.enProceso)],
+      ["Finalizados", String(kpi.finalizados)],
+      ["Con error", String(kpi.conError)],
+      ["Monto total", formatMoney(kpi.montoTotal)],
+      ["Monto cobrado", formatMoney(kpi.montoCobrado)],
+      ["Monto pendiente", formatMoney(kpi.montoPendiente)],
+      ["Tasa de cobranza", `${porcentaje(kpi.montoCobrado, kpi.montoTotal)}%`],
+    ],
+  });
+  pdf.guardar(`cobros-masivos-dashboard-${periodo}.pdf`);
 }

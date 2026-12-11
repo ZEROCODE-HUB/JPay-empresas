@@ -4,21 +4,14 @@
  * Archivo compartido: es idéntico en los repos del panel admin y del portal empresas (`npm run shared:check`).
  */
 import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import { applyPlugin } from "jspdf-autotable";
-import { brand } from "@/brand/brand";
-import { resolveColor } from "@/brand/colors";
 import { formatDate, formatDateTime, formatMoney, formatNumber } from "./format";
-import { getPais } from "./pais";
+import { crearPdfMarca } from "./pdf-marca";
 import {
   etiquetaMetodo,
   etiquetaPunto,
   filasDetalleCobros,
   type ReporteCobros,
 } from "./reporte-cobros";
-
-// jspdf-autotable 5 ya no se engancha solo a jsPDF: sin esto `doc.autoTable` no existe.
-applyPlugin(jsPDF);
 
 const nombreArchivo = (r: ReporteCobros, ext: string) =>
   `reporte-cobros-${r.desde}-a-${r.hasta}.${ext}`;
@@ -93,29 +86,16 @@ export function exportarReporteCobrosExcel(r: ReporteCobros, conComercio = false
 }
 
 /** PDF con el encabezado de marca, el resumen y los cortes por medio, punto y comercio. */
-export function exportarReporteCobrosPdf(r: ReporteCobros, conComercio = false) {
-  const doc = new jsPDF();
-  doc.setFillColor(...resolveColor("primary"));
-  doc.rect(0, 0, 210, 26, "F");
-  doc.setTextColor(...resolveColor("on-primary"));
-  doc.setFontSize(16);
-  doc.text(brand.name, 14, 17);
-  doc.setFontSize(9);
-  doc.text(`Reporte de cobros · ${formatDate(r.desde)} al ${formatDate(r.hasta)}`, 14, 23);
-  doc.setTextColor(20, 20, 20);
-  doc.setFontSize(10);
-  doc.text(`Generado: ${new Date().toLocaleString(getPais().locale)}`, 196, 17, {
-    align: "right",
+export async function exportarReporteCobrosPdf(r: ReporteCobros, conComercio = false) {
+  const pdf = await crearPdfMarca({
+    titulo: "Reporte de cobros",
+    subtitulo: `${formatDate(r.desde)} al ${formatDate(r.hasta)}`,
   });
-
   const s = r.resumen;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const tabla = (opts: Record<string, unknown>) => (doc as any).autoTable(opts);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const siguiente = () => ((doc as any).lastAutoTable?.finalY ?? 30) + 8;
+  let y = pdf.inicioY;
+  const tabla = (opts: Parameters<typeof pdf.tabla>[0]) => (y = pdf.tabla({ startY: y, ...opts }));
 
   tabla({
-    startY: 34,
     head: [["Cobros", "Cobrado", "Comisión", "Neto", "Reembolsado", "Contracargos"]],
     body: [
       [
@@ -129,7 +109,6 @@ export function exportarReporteCobrosPdf(r: ReporteCobros, conComercio = false) 
     ],
   });
   tabla({
-    startY: siguiente(),
     head: [["Medio", "Cobros", "Monto", "Comisión", "Reembolsado"]],
     body: r.porMetodo.map((m) => [
       etiquetaMetodo(m.metodo),
@@ -140,7 +119,6 @@ export function exportarReporteCobrosPdf(r: ReporteCobros, conComercio = false) 
     ]),
   });
   tabla({
-    startY: siguiente(),
     head: [["Punto de cobro", "Cobros", "Monto", "Comisión"]],
     body: r.porSucursal.map((p) => [
       etiquetaPunto(p.sucursal, p.caja),
@@ -151,7 +129,6 @@ export function exportarReporteCobrosPdf(r: ReporteCobros, conComercio = false) 
   });
   if (conComercio) {
     tabla({
-      startY: siguiente(),
       head: [["Comercio", "Cobros", "Monto", "Comisión", "Neto"]],
       body: r.porComercio.map((c) => [
         c.comercio ?? "—",
@@ -163,7 +140,6 @@ export function exportarReporteCobrosPdf(r: ReporteCobros, conComercio = false) 
     });
   }
   tabla({
-    startY: siguiente(),
     head: [["Fecha", "Cobros", "Monto", "Comisión", "Reembolsado"]],
     body: r.porDia
       .filter((d) => d.cantidad > 0 || d.reembolsado > 0)
@@ -175,5 +151,5 @@ export function exportarReporteCobrosPdf(r: ReporteCobros, conComercio = false) 
         formatMoney(d.reembolsado),
       ]),
   });
-  doc.save(nombreArchivo(r, "pdf"));
+  pdf.guardar(nombreArchivo(r, "pdf"));
 }

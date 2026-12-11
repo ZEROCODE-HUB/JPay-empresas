@@ -25,9 +25,13 @@ export function useComprobanteMovimiento(cliente: ClienteComprobante) {
     }
   };
 
-  const descargarMov = (m: Mov) => {
-    descargarComprobantePdf(comprobanteDeMov(m, cliente));
-    toast.success("Comprobante descargado");
+  const descargarMov = async (m: Mov) => {
+    try {
+      await descargarComprobantePdf(comprobanteDeMov(m, cliente));
+      toast.success("Comprobante descargado");
+    } catch {
+      toast.error("No se pudo generar el comprobante");
+    }
   };
 
   const compartirMov = async (m: Mov) => {

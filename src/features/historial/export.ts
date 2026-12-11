@@ -1,9 +1,6 @@
 import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import { applyPlugin } from "jspdf-autotable";
-import { brand } from "@/brand/brand";
-import { resolveColor } from "@/brand/colors";
 import { formatMoney } from "@/shared/format";
+import { crearPdfMarca } from "@/shared/pdf-marca";
 import {
   formatFechaLinea,
   labelTipoLinea,
@@ -12,10 +9,6 @@ import {
   type TotalesHistorial,
 } from "./utils";
 
-import { getPais } from "@/shared/pais";
-
-// jspdf-autotable 5 ya no se engancha solo a jsPDF: sin esto `doc.autoTable` no existe.
-applyPlugin(jsPDF);
 const nombreArchivo = (ext: string) =>
   `historial-movimientos-${new Date().toISOString().slice(0, 10)}.${ext}`;
 
@@ -58,23 +51,10 @@ export function exportarHistorialExcel(lineas: Linea[], t: TotalesHistorial) {
 }
 
 /** PDF de las lineas filtradas con el encabezado de marca y el numero de serie. */
-export function exportarHistorialPdf(lineas: Linea[], t: TotalesHistorial, serie: string) {
-  const doc = new jsPDF();
-  doc.setFillColor(...resolveColor("primary"));
-  doc.rect(0, 0, 210, 26, "F");
-  doc.setTextColor(...resolveColor("on-primary"));
-  doc.setFontSize(16);
-  doc.text(brand.name, 14, 17);
-  doc.setFontSize(9);
-  doc.text("Reporte de movimientos", 14, 23);
-  doc.setTextColor(20, 20, 20);
-  doc.setFontSize(10);
-  doc.text(`Generado: ${new Date().toLocaleString(getPais().locale)}`, 196, 17, { align: "right" });
-  doc.text(serie, 196, 23, { align: "right" });
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (doc as any).autoTable({
-    startY: 34,
+export async function exportarHistorialPdf(lineas: Linea[], t: TotalesHistorial, serie: string) {
+  const pdf = await crearPdfMarca({ titulo: "Reporte de movimientos", subtitulo: serie });
+  let y = pdf.tabla({
+    startY: pdf.inicioY,
     head: [["Ingresos", "Egresos", "Neto", "Pendientes/Rechazados"]],
     body: [
       [
@@ -88,10 +68,9 @@ export function exportarHistorialPdf(lineas: Linea[], t: TotalesHistorial, serie
       ],
     ],
   });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (doc as any).autoTable({
-    startY: 52,
-    head: [["TXID", "Fecha", "Tipo", "Operacion", "Nombre destino", "RFC", "Monto", "Estado"]],
+  y = pdf.tabla({
+    startY: y,
+    head: [["TXID", "Fecha", "Tipo", "Operación", "Nombre destino", "RFC", "Monto", "Estado"]],
     body: lineas.map((l) => [
       l.idTxn,
       formatFechaLinea(l.fecha),
@@ -104,5 +83,5 @@ export function exportarHistorialPdf(lineas: Linea[], t: TotalesHistorial, serie
     ]),
     styles: { fontSize: 7 },
   });
-  doc.save(nombreArchivo("pdf"));
+  pdf.guardar(nombreArchivo("pdf"));
 }

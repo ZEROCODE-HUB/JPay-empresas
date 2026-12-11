@@ -6,8 +6,7 @@ import { formatMoney, monedaActiva } from "@/shared/format";
 import { InfoTip } from "@/shared/ui/info-tip";
 import { GraficaBarras, type SerieBarras } from "@/shared/ui/grafica-barras";
 import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import { applyPlugin } from "jspdf-autotable";
+import { crearPdfMarca } from "@/shared/pdf-marca";
 import { useClienteActual, useDashboardLinksPago } from "@/hooks/useLinksPago";
 import { brand } from "@/brand/brand";
 import { Cargando, ErrorCarga } from "@/shared/ui/estado-carga";
@@ -152,16 +151,17 @@ export function LinksPagoResumen() {
     XLSX.writeFile(wb, "links-pago-dashboard-" + label + ".xlsx");
   };
 
-  const exportPDF = () => {
-    // jspdf-autotable 5 ya no se engancha solo a jsPDF: sin esto `doc.autoTable` no existe.
-    // Se engancha al exportar (no al cargar el módulo) para que el render en el servidor no falle.
-    applyPlugin(jsPDF);
-    const doc = new jsPDF();
-    doc.text("Resumen - Links de pago", 14, 20);
-    doc.text("Período: " + label, 14, 30);
-    const body = kpis.map((k) => [k.label, k.value]);
-    (doc as any).autoTable({ startY: 38, head: [["Métrica", "Valor"]], body });
-    doc.save("links-pago-dashboard-" + label + ".pdf");
+  const exportPDF = async () => {
+    const pdf = await crearPdfMarca({
+      titulo: "Resumen de links de pago",
+      subtitulo: `Período: ${label}`,
+    });
+    pdf.tabla({
+      startY: pdf.inicioY,
+      head: [["Indicador", "Valor"]],
+      body: kpis.map((k) => [k.label, k.value]),
+    });
+    pdf.guardar("links-pago-dashboard-" + label + ".pdf");
   };
 
   return (

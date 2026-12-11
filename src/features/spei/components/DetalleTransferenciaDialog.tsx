@@ -30,7 +30,7 @@ export function DetalleTransferenciaDialog({
   const cep = !usd && t.cep?.startsWith("https://") ? t.cep : null;
   const monto = usd ? formatMoney(t.monto, { moneda: "USD" }) : formatMoney(t.monto);
 
-  const descargar = () => {
+  const descargar = () =>
     descargarComprobantePdf({
       fecha: t.creadaAt,
       monto: t.monto,
@@ -53,9 +53,10 @@ export function DetalleTransferenciaDialog({
         clabe: cp?.numero ?? "",
         banco: cp?.banco ?? undefined,
       },
-    });
-    toast.success("Comprobante descargado");
-  };
+    }).then(
+      () => toast.success("Comprobante descargado"),
+      () => toast.error("No se pudo generar el comprobante"),
+    );
 
   const filas: [string, string][] = [
     ["Fecha", formatDateTime(t.creadaAt)],
