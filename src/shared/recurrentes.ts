@@ -41,6 +41,8 @@ export type Suscripcion = {
     last_payment_date?: string | null;
     /** Alta en Ecart Pay: desde ahí corre la vigencia del link. */
     created_at?: string;
+    /** Último cambio en Ecart Pay (p. ej. el último intento de cobro). */
+    updated_at?: string;
   } | null;
 };
 
@@ -78,6 +80,92 @@ export type CobroRecurrente = {
   motivo: string | null;
   cobrado_at: string;
 };
+
+export type EstadoCargo = "cobrado" | "rechazado" | "pendiente";
+
+/** Un cargo de la suscripción: cobrado, rechazado o el próximo programado. */
+export type FilaCargo = {
+  id: string;
+  fecha: string;
+  estado: EstadoCargo;
+  monto: number;
+  moneda: string;
+  /** Motivo en lenguaje claro y sin nombrar al procesador (para el comercio). */
+  motivo: string | null;
+  /** Texto original del procesador (solo para el backoffice). */
+  motivoTecnico: string | null;
+};
+
+const MOTIVOS_CARGO: [RegExp, string][] = [
+  [/insufficient|fondos insuficientes|\bnsf\b/i, "Fondos insuficientes"],
+  [/expired|expirad|vencid/i, "La tarjeta está vencida"],
+  [
+    /less than the minimum|minimum allowed|monto m[ií]nimo/i,
+    "El monto es menor al mínimo permitido",
+  ],
+  [/stolen|lost card|robad|extraviad/i, "La tarjeta está reportada como robada o extraviada"],
+  [/3ds|3-?d ?secure|authenticat/i, "No se completó la verificación del banco (3D Secure)"],
+  [/limit|l[ií]mite/i, "La tarjeta superó su límite"],
+  [
+    /invalid card|card number|cvv|cvc|n[uú]mero de tarjeta/i,
+    "Los datos de la tarjeta no son válidos",
+  ],
+  [/fraud|risk|riesgo/i, "Bloqueado por prevención de fraude"],
+  [
+    /no card|without card|sin tarjeta|payment method/i,
+    "El suscriptor no tiene una tarjeta registrada",
+  ],
+];
+
+/** Motivo de un cargo rechazado en palabras simples (cualquier otro: «El banco rechazó el cargo»). */
+export function motivoCargoClaro(texto: string | null): string | null {
+  if (!texto?.trim()) return null;
+  return MOTIVOS_CARGO.find(([re]) => re.test(texto))?.[1] ?? "El banco rechazó el cargo";
+}
+
+/**
+ * Historial de cargos de una suscripción, del más nuevo al más viejo: el próximo cobro
+ * programado (si está activa y con tarjeta), los cobrados y los rechazados. Si el procesador
+ * informa intentos fallidos que no llegaron como aviso, se muestra el último con su motivo.
+ */
+export function historialCargos(s: Suscripcion, cobros: CobroRecurrente[]): FilaCargo[] {
+  const filas: FilaCargo[] = cobros
+    .filter((c) => c.suscripcion_id === s.id)
+    .map((c) => ({
+      id: c.id,
+      fecha: c.cobrado_at,
+      estado: c.estado === "pagado" ? ("cobrado" as const) : ("rechazado" as const),
+      monto: Number(c.monto),
+      moneda: c.moneda,
+      motivo:
+        c.estado === "pagado" ? null : (motivoCargoClaro(c.motivo) ?? "El banco rechazó el cargo"),
+      motivoTecnico: c.estado === "pagado" ? null : c.motivo,
+    }));
+  if (s.intentos > 0 && s.ultimo_error && !filas.some((f) => f.estado === "rechazado")) {
+    filas.push({
+      id: `${s.id}:ultimo-intento`,
+      fecha: s.respuesta?.updated_at ?? s.created_at,
+      estado: "rechazado",
+      monto: Number(s.monto),
+      moneda: s.moneda,
+      motivo: motivoCargoClaro(s.ultimo_error),
+      motivoTecnico: s.ultimo_error,
+    });
+  }
+  filas.sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha));
+  if (s.estado === "activa" && tieneTarjeta(s) && s.proximo_cobro) {
+    filas.unshift({
+      id: `${s.id}:proximo`,
+      fecha: s.proximo_cobro,
+      estado: "pendiente",
+      monto: Number(s.monto),
+      moneda: s.moneda,
+      motivo: null,
+      motivoTecnico: null,
+    });
+  }
+  return filas;
+}
 
 async function listar<T>(tabla: string, comercioId: string): Promise<T[]> {
   const sb = requireSupabase();

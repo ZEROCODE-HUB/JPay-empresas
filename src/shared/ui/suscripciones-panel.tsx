@@ -12,12 +12,15 @@ import {
 } from "@/components/portal-shell";
 import {
   INTERVALOS,
+  historialCargos,
   intervaloLabel,
   nuevaClave,
   tieneTarjeta,
   useCobrosRecurrentes,
   useRecurrentesMutaciones,
   useSuscripciones,
+  type EstadoCargo,
+  type FilaCargo,
   type NuevaSuscripcionInput,
   type Suscripcion,
 } from "../recurrentes";
@@ -70,12 +73,15 @@ export function SuscripcionesPanel({
   titulo,
   descripcion,
   aviso,
+  detalleTecnico = false,
 }: {
   comercioId: string;
   titulo: string;
   descripcion: string;
   /** Contenido opcional entre el encabezado y la lista. */
   aviso?: ReactNode;
+  /** Admin: muestra también el texto original del procesador en los cargos rechazados. */
+  detalleTecnico?: boolean;
 }) {
   const lista = useSuscripciones(comercioId);
   const cobros = useCobrosRecurrentes(comercioId);
@@ -115,7 +121,6 @@ export function SuscripcionesPanel({
   };
 
   const filas = lista.data ?? [];
-  const cobrosDe = (id: string) => (cobros.data ?? []).filter((c) => c.suscripcion_id === id);
 
   return (
     <>
@@ -142,7 +147,7 @@ export function SuscripcionesPanel({
         <div className="space-y-3">
           {filas.map((s) => {
             const e = ESTADO[s.estado] ?? { label: s.estado, tone: "neutral" as const };
-            const pagos = cobrosDe(s.id);
+            const cargos = historialCargos(s, cobros.data ?? []);
             const vigente = s.estado === "activa" || s.estado === "pausada";
             const tarjeta = tieneTarjeta(s);
             return (
@@ -181,6 +186,9 @@ export function SuscripcionesPanel({
                         {errorAmigable(s.ultimo_error)}
                       </p>
                     ) : (
+                      // El comercio ve el motivo en claro en el historial de cargos; el texto
+                      // original del procesador, solo el backoffice.
+                      detalleTecnico &&
                       s.ultimo_error && (
                         <p className="text-xs text-danger-600 mt-1">{s.ultimo_error}</p>
                       )
@@ -243,26 +251,8 @@ export function SuscripcionesPanel({
                     </>
                   )}
                 </div>
-                {pagos.length > 0 && (
-                  <ul className="mt-3 border-t border-border pt-2 text-xs space-y-1">
-                    <li className="font-medium text-muted-foreground">Cobros</li>
-                    {pagos.slice(0, 6).map((c) => (
-                      <li key={c.id} className="flex justify-between gap-3">
-                        <span>
-                          {formatDateTime(c.cobrado_at)}
-                          {c.motivo && <span className="text-muted-foreground"> · {c.motivo}</span>}
-                        </span>
-                        <span
-                          className={
-                            c.estado === "pagado" ? "font-mono" : "font-mono text-danger-600"
-                          }
-                        >
-                          {c.estado === "pagado" ? "" : "Falló · "}
-                          {formatMoney(c.monto, { moneda: c.moneda })}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                {(s.estado !== "error" || cargos.length > 0) && (
+                  <HistorialCargos cargos={cargos} detalleTecnico={detalleTecnico} />
                 )}
               </Card>
             );
@@ -498,6 +488,71 @@ function Campo({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
+    </div>
+  );
+}
+
+const ESTADO_CARGO: Record<EstadoCargo, { label: string; tone: "success" | "warn" | "danger" }> = {
+  cobrado: { label: "Cobrado", tone: "success" },
+  rechazado: { label: "Rechazado", tone: "danger" },
+  pendiente: { label: "Pendiente", tone: "warn" },
+};
+
+/** Cargos de la suscripción (cobrados, rechazados con su motivo y el próximo programado). */
+function HistorialCargos({
+  cargos,
+  detalleTecnico,
+}: {
+  cargos: FilaCargo[];
+  detalleTecnico: boolean;
+}) {
+  const [todos, setTodos] = useState(false);
+  const visibles = todos ? cargos : cargos.slice(0, 6);
+  return (
+    <div className="mt-3 border-t border-border pt-2 text-xs">
+      <p className="font-semibold text-muted-foreground mb-1">Historial de cargos</p>
+      {cargos.length === 0 ? (
+        <p className="text-muted-foreground">Todavía no hay cargos.</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {visibles.map((c) => {
+            const e = ESTADO_CARGO[c.estado];
+            return (
+              <li
+                key={c.id}
+                className="flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5"
+              >
+                <span className="min-w-0">
+                  <Badge tone={e.tone}>{e.label}</Badge>{" "}
+                  <span className="text-muted-foreground">
+                    {c.estado === "pendiente"
+                      ? `Programado para el ${formatDate(c.fecha)}`
+                      : formatDateTime(c.fecha)}
+                  </span>
+                  {c.motivo && <span className="block text-danger-600 mt-0.5">{c.motivo}</span>}
+                  {detalleTecnico && c.motivoTecnico && (
+                    <span className="block text-muted-foreground font-mono break-words">
+                      {c.motivoTecnico}
+                    </span>
+                  )}
+                </span>
+                <span className="font-mono tabular-nums">
+                  {formatMoney(c.monto, { moneda: c.moneda })}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {cargos.length > 6 && (
+        <button
+          type="button"
+          className="mt-1.5 font-semibold text-secondary hover:underline"
+          onClick={() => setTodos(!todos)}
+        >
+          {todos ? "Ver menos" : `Ver los ${cargos.length} cargos`}
+        </button>
+      )}
     </div>
   );
 }
