@@ -50,6 +50,16 @@ export type Suscripcion = {
 export const tieneTarjeta = (s: Suscripcion) =>
   Array.isArray(s.respuesta?.card_ids) && s.respuesta.card_ids.length > 0;
 
+/** El link para agregar la tarjeta dura 24 h desde el alta (o desde el último link nuevo). */
+export const linkReciente = (s: Suscripcion, ahora = Date.now()) =>
+  ahora - Date.parse(s.respuesta?.created_at ?? s.created_at) < 24 * 60 * 60 * 1000;
+
+/** Qué falta para que una suscripción sin tarjeta empiece a cobrar. */
+export const avisoSinTarjeta = (s: Suscripcion, ahora = Date.now()) =>
+  linkReciente(s, ahora)
+    ? "Esperando que el suscriptor agregue su tarjeta en el link (dura 24 horas)"
+    : "El link para agregar la tarjeta venció: genera uno nuevo y compártelo con el suscriptor";
+
 export type Domiciliacion = {
   id: string;
   titular_nombre: string;

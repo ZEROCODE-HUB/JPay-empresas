@@ -11,9 +11,11 @@ import {
   PageHeader,
 } from "@/components/portal-shell";
 import {
+  avisoSinTarjeta,
   INTERVALOS,
   historialCargos,
   intervaloLabel,
+  linkReciente,
   nuevaClave,
   tieneTarjeta,
   useCobrosRecurrentes,
@@ -46,9 +48,6 @@ const MENSAJE_ACCION = {
 } as const;
 
 /** El link que da Ecart Pay al crearla caduca; pasado un día se genera otro. */
-const linkReciente = (s: Suscripcion) =>
-  Date.now() - Date.parse(s.respuesta?.created_at ?? s.created_at) < 24 * 60 * 60 * 1000;
-
 /** Motivo entendible de una suscripción que no se pudo crear. */
 function errorAmigable(error: string | null): string {
   if (!error) return "No se pudo crear la suscripción. Puedes reintentarla.";
@@ -169,9 +168,7 @@ export function SuscripcionesPanel({
                     </p>
                     {vigente && (
                       <p className={`text-xs mt-1 ${tarjeta ? "text-success" : "text-warning"}`}>
-                        {tarjeta
-                          ? "Tarjeta registrada"
-                          : "Esperando que el suscriptor agregue su tarjeta"}
+                        {tarjeta ? "Tarjeta registrada" : avisoSinTarjeta(s)}
                       </p>
                     )}
                     <p className="text-xs text-muted-foreground mt-1">

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  avisoSinTarjeta,
   historialCargos,
   motivoCargoClaro,
   type CobroRecurrente,
@@ -77,5 +78,15 @@ describe("historialCargos", () => {
   it("sin tarjeta o pausada no hay cobro pendiente", () => {
     expect(historialCargos(sus({ respuesta: { card_ids: [] } }), [])).toEqual([]);
     expect(historialCargos(sus({ estado: "pausada" }), [])).toEqual([]);
+  });
+});
+
+describe("avisoSinTarjeta", () => {
+  // Hoja de pruebas del cliente (#14): las suscripciones quedaban «esperando la tarjeta» con el
+  // link ya vencido, sin decir que había que generar uno nuevo.
+  it("dice que el link venció pasadas 24 horas", () => {
+    const s = sus({ respuesta: { card_ids: [], created_at: "2026-12-01T00:00:00Z" } });
+    expect(avisoSinTarjeta(s, Date.parse("2026-12-01T10:00:00Z"))).toMatch(/Esperando/);
+    expect(avisoSinTarjeta(s, Date.parse("2026-12-03T00:00:00Z"))).toMatch(/venció/);
   });
 });
