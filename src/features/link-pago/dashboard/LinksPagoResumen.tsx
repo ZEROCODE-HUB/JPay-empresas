@@ -1,20 +1,10 @@
 import { useState, useMemo } from "react";
-import {
-  PieChart,
-  Pie,
-  Cell,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import { Download, FileSpreadsheet } from "lucide-react";
 import { Card, BtnOutline } from "@/components/portal-shell";
 import { formatMoney, monedaActiva } from "@/shared/format";
 import { InfoTip } from "@/shared/ui/info-tip";
+import { GraficaBarras, type SerieBarras } from "@/shared/ui/grafica-barras";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import { applyPlugin } from "jspdf-autotable";
@@ -36,6 +26,10 @@ const COLORS: Record<string, string> = {
   Rechazado: "#ef4444",
   Reembolsado: "#a855f7",
 };
+const SERIE_LINKS: SerieBarras[] = [
+  { key: "monto", label: "Cobrado", color: "var(--brand-secondary-500)" },
+];
+
 const METHOD_COLORS = [
   "#2563eb",
   "#7c3aed",
@@ -101,7 +95,6 @@ export function LinksPagoResumen() {
     .filter((p) => p.moneda === "MXN" && delEntorno(p.entorno))
     .map((p) => ({ name: nombreLink(p.link_id), amount: Number(p.cobrado ?? 0) }))
     .sort((a, b) => b.amount - a.amount);
-  const volData = linkData.map((d) => ({ ...d, vol: +(d.amount / 1_000_000).toFixed(1) }));
 
   const kpis = [
     {
@@ -290,24 +283,18 @@ export function LinksPagoResumen() {
 
           <Card className="md:col-span-2 xl:col-span-1">
             <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">
-              Volumen por link (millones {monedaActiva()})
+              Cobrado por link ({monedaActiva()})
               <InfoTip align="right" className="ml-1">
-                Lo mismo que «Cobrado por link de pago», en millones.
+                Lo mismo que «Cobrado por link de pago», en barras: pasa el dedo o el cursor por
+                cada barra para ver el monto exacto.
               </InfoTip>
             </h4>
-            <ResponsiveContainer width="100%" height={240}>
-              <BarChart data={volData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip formatter={(v: number) => v + "M"} />
-                <Bar dataKey="vol" radius={[4, 4, 0, 0]}>
-                  {volData.map((_, i) => (
-                    <Cell key={i} fill={METHOD_COLORS[i % METHOD_COLORS.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <GraficaBarras
+              data={linkData.map((d) => ({ etiqueta: d.name, monto: d.amount }))}
+              series={SERIE_LINKS}
+              alto={240}
+              vacio="Sin cobros con links en el período."
+            />
           </Card>
         </div>
       )}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatMoneyCompact,
   formatDate,
   formatDateShort,
   formatDateTime,
@@ -41,6 +42,16 @@ describe("formatMoney", () => {
   it("otra moneda va con su código; la del país, con su símbolo", () => {
     expect(formatMoney(1234.5, { moneda: "USD" })).toBe("US$ 1,234.50");
     expect(formatMoney(1234.5, { moneda: "MXN" })).toBe("$1,234.50");
+  });
+});
+
+describe("formatMoneyCompact", () => {
+  it("abrevia miles y millones para los ejes", () => {
+    expect(formatMoneyCompact(950)).toBe("$950");
+    expect(formatMoneyCompact(1234)).toBe("$1.2 k");
+    expect(formatMoneyCompact(3_400_000)).toBe("$3.4 M");
+    expect(formatMoneyCompact(-1500)).toBe("-$1.5 k");
+    expect(formatMoneyCompact(null)).toBe("—");
   });
 });
 

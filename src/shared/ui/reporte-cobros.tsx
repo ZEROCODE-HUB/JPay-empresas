@@ -18,7 +18,13 @@ import {
 } from "../reporte-cobros";
 import { exportarReporteCobrosExcel, exportarReporteCobrosPdf } from "../reporte-cobros-export";
 import type { useRangoCobros } from "../use-rango-cobros";
+import { GraficaBarras, type SerieBarras } from "./grafica-barras";
 import { KpiCard } from "./kpi-card";
+import { RangoFechas } from "./rango-fechas";
+
+const SERIE_COBRADO: SerieBarras[] = [
+  { key: "monto", label: "Cobrado", color: "var(--brand-primary-500)" },
+];
 
 type Props = {
   rango: ReturnType<typeof useRangoCobros>;
@@ -36,15 +42,14 @@ export function ReporteCobrosView({ rango, data, isLoading, error, conComercio =
   const { periodo, elegir, setRango } = rango;
   const { desde, hasta } = rango.rango;
   const s = data?.resumen;
-  const maxDia = Math.max(1, ...(data?.porDia ?? []).map((d) => d.monto));
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-start gap-3">
+        <label className="text-xs font-semibold text-muted-foreground">
           Período
           <select
-            className="mt-1 block h-9 rounded-md border border-input bg-card px-2 text-sm text-foreground"
+            className="mt-1 block h-10 rounded-md border border-input bg-card px-3 text-sm text-foreground"
             value={periodo}
             onChange={(e) => elegir(e.target.value as PeriodoCobros | "otro")}
           >
@@ -57,30 +62,15 @@ export function ReporteCobrosView({ rango, data, isLoading, error, conComercio =
           </select>
         </label>
         {periodo === "otro" && (
-          <>
-            <label className="text-xs text-muted-foreground">
-              Desde
-              <input
-                type="date"
-                className="mt-1 block h-9 rounded-md border border-input bg-card px-2 text-sm text-foreground"
-                value={desde}
-                max={hasta}
-                onChange={(e) => e.target.value && setRango({ desde: e.target.value, hasta })}
-              />
-            </label>
-            <label className="text-xs text-muted-foreground">
-              Hasta
-              <input
-                type="date"
-                className="mt-1 block h-9 rounded-md border border-input bg-card px-2 text-sm text-foreground"
-                value={hasta}
-                min={desde}
-                onChange={(e) => e.target.value && setRango({ desde, hasta: e.target.value })}
-              />
-            </label>
-          </>
+          <RangoFechas
+            className="w-full sm:w-auto"
+            desde={desde}
+            hasta={hasta}
+            onDesde={(v) => v && setRango({ desde: v, hasta })}
+            onHasta={(v) => v && setRango({ desde, hasta: v })}
+          />
         )}
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex gap-2 sm:mt-5">
           <BtnOutline
             disabled={!data}
             onClick={() => data && exportarReporteCobrosExcel(data, conComercio)}
@@ -156,28 +146,15 @@ export function ReporteCobrosView({ rango, data, isLoading, error, conComercio =
                 No hubo cobros entre el {formatDate(desde)} y el {formatDate(hasta)}.
               </p>
             ) : (
-              <div className="mt-2 flex h-32 items-end gap-0.5 overflow-x-auto" role="list">
-                {data.porDia.map((d) => (
-                  <div
-                    key={d.fecha}
-                    role="listitem"
-                    className="flex min-w-[10px] flex-1 flex-col items-center justify-end h-full"
-                    title={`${formatDate(d.fecha)}: ${formatMoney(d.monto)} (${d.cantidad} cobros)`}
-                    aria-label={`${formatDate(d.fecha)}: ${formatMoney(d.monto)}`}
-                  >
-                    <div
-                      className="w-full rounded-t bg-primary/70"
-                      style={{
-                        height: `${Math.max(d.monto > 0 ? 3 : 0, (d.monto / maxDia) * 100)}%`,
-                      }}
-                    />
-                    {data.porDia.length <= 31 && (
-                      <span className="mt-1 text-[9px] text-muted-foreground">
-                        {formatDateShort(d.fecha).slice(0, 2)}
-                      </span>
-                    )}
-                  </div>
-                ))}
+              <div className="mt-2">
+                <GraficaBarras
+                  data={data.porDia.map((d) => ({
+                    etiqueta: formatDateShort(d.fecha),
+                    detalle: `${formatDate(d.fecha)} · ${formatNumber(d.cantidad)} cobros`,
+                    monto: d.monto,
+                  }))}
+                  series={SERIE_COBRADO}
+                />
               </div>
             )}
           </section>

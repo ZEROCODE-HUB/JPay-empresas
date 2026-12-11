@@ -42,6 +42,17 @@ export function formatMoney(
   return `${prefijo}${simbolo}${espacio ? " " : ""}${formatNumber(Math.abs(n), decimals)}`;
 }
 
+/** Monto corto para ejes de gráficas: "$950", "$1.2 k", "$3.4 M" (negativos con "-"). */
+export function formatMoneyCompact(n: Numero): string {
+  if (!esNumero(n)) return VACIO;
+  const pais = getPais();
+  const corto = Math.abs(n).toLocaleString(pais.locale, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  });
+  return `${n < 0 ? "-" : ""}${pais.simboloMoneda}${corto.replace(/\s/g, " ")}`;
+}
+
 /** Código ISO de la moneda del país activo ("MXN"), para columnas y exportaciones. */
 export function monedaActiva(): string {
   return getPais().moneda;
