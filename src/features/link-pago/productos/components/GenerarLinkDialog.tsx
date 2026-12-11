@@ -1,20 +1,10 @@
 import { Input, Label } from "@/components/portal-shell";
 import { FormDialog } from "@/shared/ui/form-dialog";
-import type { Product } from "@/data/links-pago";
 import { formatMoney } from "@/shared/format";
 import { getPais } from "@/shared/pais";
 import type { GenerarLink } from "../hooks/useGenerarLink";
-import { montoProductos } from "../utils";
 
-export function GenerarLinkDialog({
-  form,
-  products,
-  selected,
-}: {
-  form: GenerarLink;
-  products: Product[];
-  selected: string[];
-}) {
+export function GenerarLinkDialog({ form, selected }: { form: GenerarLink; selected: string[] }) {
   return (
     <FormDialog
       open={form.open}
@@ -46,12 +36,13 @@ export function GenerarLinkDialog({
         <span className="text-muted-foreground">Productos seleccionados: </span>
         <span className="font-semibold">{selected.length}</span>
         {" - "}
-        <span className="font-semibold">
-          {formatMoney(montoProductos(products.filter((p) => selected.includes(p.id))), {
-            decimals: 0,
-          })}
-        </span>
+        <span className="font-semibold">{formatMoney(form.total, { moneda: form.moneda })}</span>
       </div>
+      {form.errorMinimo && (
+        <p role="alert" className="text-xs font-semibold text-destructive -mt-2">
+          {form.errorMinimo}. Agrega productos o cantidad para llegar al mínimo.
+        </p>
+      )}
 
       <label className="flex items-center justify-between text-sm">
         <span className="font-semibold">Permitir pagos parciales</span>

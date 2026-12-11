@@ -4224,6 +4224,7 @@ export type Database = {
           comision_suscripcion_pct: number
           iva_comision_pct: number
           modelo_fondos: string
+          monto_minimo_link: number
           pais: string
           proveedor: string
           updated_at: string
@@ -4237,6 +4238,7 @@ export type Database = {
           comision_suscripcion_pct?: number
           iva_comision_pct?: number
           modelo_fondos?: string
+          monto_minimo_link?: number
           pais: string
           proveedor: string
           updated_at?: string
@@ -4249,6 +4251,7 @@ export type Database = {
           comision_suscripcion_pct?: number
           iva_comision_pct?: number
           modelo_fondos?: string
+          monto_minimo_link?: number
           pais?: string
           proveedor?: string
           updated_at?: string
@@ -9250,6 +9253,10 @@ export type Database = {
         Args: { p_legajo: string }
         Returns: number
       }
+      comercio_con_ecartpay: {
+        Args: { p_comercio_id: string }
+        Returns: boolean
+      }
       comision_teorica: {
         Args: {
           p_cliente_id: string
@@ -9546,6 +9553,7 @@ export type Database = {
         Args: { p_id: string; p_notes: string }
         Returns: Json
       }
+      monto_minimo_link: { Args: Record<PropertyKey, never>; Returns: number }
       nuevo_codigo_link: { Args: Record<PropertyKey, never>; Returns: string }
       obtener_link_pago: { Args: { p_codigo: string }; Returns: Json }
       otp_consumir: {

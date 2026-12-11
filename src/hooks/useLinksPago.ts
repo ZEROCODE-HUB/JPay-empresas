@@ -13,6 +13,7 @@ import {
   type ProductoRow,
   getClienteActual,
   getDashboardLinksPago,
+  getMontoMinimoLink,
   listBanderasActivasComercio,
   listComerciosUsuario,
   listIntegracionesEcommerce,
@@ -30,6 +31,15 @@ export function useClienteActual() {
     queryKey: ["links-pago", "cliente-actual"],
     queryFn: getClienteActual,
     staleTime: 5 * 60_000,
+    ...SIN_REFETCH_AUTO,
+  });
+}
+
+export function useMontoMinimoLink() {
+  return useQuery({
+    queryKey: ["links-pago", "monto-minimo"],
+    queryFn: getMontoMinimoLink,
+    staleTime: 10 * 60_000,
     ...SIN_REFETCH_AUTO,
   });
 }

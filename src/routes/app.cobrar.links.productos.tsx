@@ -68,11 +68,7 @@ function Page() {
             guardando={catalogo.guardando}
           />
 
-          <GenerarLinkDialog
-            form={generar}
-            products={catalogo.products}
-            selected={catalogo.selected}
-          />
+          <GenerarLinkDialog form={generar} selected={catalogo.selected} />
 
           <ConfirmDialog
             confirmLabel="Eliminar"

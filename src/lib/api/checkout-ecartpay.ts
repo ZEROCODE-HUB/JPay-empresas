@@ -54,7 +54,10 @@ async function invocar<T>(body: Record<string, unknown>): Promise<T> {
 
 /** ¿El comercio del link cobra con Ecart Pay? */
 export function infoEcartPay(code: string) {
-  return invocar<{ disponible: boolean; comercio: string | null }>({ accion: "info", code });
+  return invocar<{ disponible: boolean; comercio: string | null; monto_minimo?: number }>({
+    accion: "info",
+    code,
+  });
 }
 
 export function crearPagoEcartPay(input: {

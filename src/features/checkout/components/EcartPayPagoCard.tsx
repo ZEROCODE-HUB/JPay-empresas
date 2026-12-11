@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Banknote, CreditCard, Landmark, Loader2, Lock } from "lucide-react";
 import { BtnPrimary, Card, Input, Label } from "@/components/portal-shell";
 import { TOPE_OXXO, type MetodoCheckout } from "@/lib/api/checkout-ecartpay";
+import { errorMontoMinimo } from "@/lib/monto-minimo";
 import { formatMoney } from "@/shared/format";
 import { useIniciarPagoEcartPay } from "../hooks/useCheckoutEcartPay";
 import { parseMonto } from "../utils";
@@ -36,12 +37,15 @@ export function EcartPayPagoCard({
   montoPagar,
   total,
   moneda = "MXN",
+  montoMinimo = 0,
 }: {
   code: string;
   montoPagar: string;
   total: number;
   /** En otra moneda que pesos solo se cobra con tarjeta (SPEI y OXXO son en pesos). */
   moneda?: string;
+  /** Mínimo por pago en pesos (lo rechaza el procesador). */
+  montoMinimo?: number;
 }) {
   const metodos = moneda === "MXN" ? METODOS : METODOS.filter((m) => m.id === "tarjeta");
   const iniciar = useIniciarPagoEcartPay(code);
@@ -57,6 +61,8 @@ export function EcartPayPagoCard({
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
       return setError("Ingresa un email válido.");
     if (!(monto > 0) || monto > total) return setError("El monto no es válido.");
+    const bajoMinimo = errorMontoMinimo(monto, montoMinimo, moneda);
+    if (bajoMinimo) return setError(`${bajoMinimo}.`);
     if (metodo === "oxxo" && monto > TOPE_OXXO) {
       return setError(`En OXXO se puede pagar hasta ${formatMoney(TOPE_OXXO)}.`);
     }

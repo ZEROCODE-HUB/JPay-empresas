@@ -2,7 +2,8 @@
 // del pagador con la anon key; todo lo sensible (claves del comercio, montos) se resuelve acá.
 //
 // Acciones (body.accion):
-// - "info":      { code } → { disponible, comercio } si el comercio del link tiene Ecart Pay.
+// - "info":      { code } → { disponible, comercio, monto_minimo } si el comercio del link tiene
+//                Ecart Pay. `monto_minimo` aplica a los links en pesos (migración 1082).
 // - "crear":     { code, idempotency_key, monto?, pagador: { nombre, email }, volver_a }
 //                → crea (o reutiliza) el pago y la orden en la cuenta del comercio y devuelve
 //                el `pay_link` de Ecart Pay. Nunca crea dos órdenes para el mismo intento.
@@ -17,6 +18,7 @@ import {
   type MetodoExterno,
 } from "../_shared/ecartpay.ts";
 import { handler, HttpError, json, readJson, serviceClient } from "../_shared/http.ts";
+import { errorMontoMinimo } from "../_shared/montos.ts";
 import { confirmarPago } from "../_shared/pagos.ts";
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
@@ -52,7 +54,11 @@ Deno.serve(
     switch (body.accion) {
       case "info": {
         const { link, conexion, comercio } = await contexto(sb, body.code);
-        return json({ disponible: !!conexion && vigente(link), comercio });
+        return json({
+          disponible: !!conexion && vigente(link),
+          comercio,
+          monto_minimo: await montoMinimo(sb),
+        });
       }
       case "crear":
         return json(await crear(sb, body));
@@ -89,6 +95,12 @@ async function contexto(sb: SupabaseClient, code: unknown) {
   }
   const conexion = await conexionEcartPay(sb, comercioIds);
   return { link, conexion, comercio: fila?.comercio_nombre ?? null };
+}
+
+async function montoMinimo(sb: SupabaseClient): Promise<number> {
+  const { data, error } = await sb.rpc("monto_minimo_link");
+  if (error) throw new HttpError(500, error.message);
+  return Number(data ?? 0);
 }
 
 function vigente(link: Link): boolean {
@@ -144,6 +156,8 @@ async function crear(sb: SupabaseClient, body: Body) {
     throw new HttpError(400, "Monto inválido");
   }
   const monto2 = Math.round(monto * 100) / 100;
+  const bajoMinimo = errorMontoMinimo(monto2, await montoMinimo(sb), moneda);
+  if (bajoMinimo) throw new HttpError(400, bajoMinimo);
   const tope = metodo ? METODOS_EXTERNOS[metodo].tope : null;
   if (tope && monto2 > tope) {
     throw new HttpError(400, `El pago en OXXO admite hasta $${tope.toLocaleString("es-MX")} MXN`);

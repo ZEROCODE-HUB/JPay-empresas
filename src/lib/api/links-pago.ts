@@ -153,6 +153,13 @@ export async function listLinksPago(legajo: string): Promise<LinkPagoConDetalle[
   return lk.map((x) => ({ ...x, detalle: byLink.get(x.id) ?? [] }));
 }
 
+/** Monto mínimo (en pesos) de un link de pago; 0 = sin mínimo. */
+export async function getMontoMinimoLink(): Promise<number> {
+  const { data, error } = await requireSupabase().rpc("monto_minimo_link");
+  if (error) throw new DataAccessError(error);
+  return Number(data ?? 0);
+}
+
 export type NuevoLinkPago = {
   comercio_id: string;
   /** URL de ejemplo con el origen del portal; el servidor pone el código. */

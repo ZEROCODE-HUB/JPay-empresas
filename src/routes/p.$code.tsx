@@ -101,6 +101,7 @@ function Checkout() {
                       montoPagar={pago.montoPagar}
                       total={pago.total}
                       moneda={data.moneda}
+                      montoMinimo={ecart.data?.monto_minimo}
                     />
                   ) : (
                     <CenterCard>

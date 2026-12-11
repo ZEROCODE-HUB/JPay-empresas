@@ -6,7 +6,9 @@ import {
   useBanderasActivasComercio,
   useComerciosUsuario,
   useCrearLinkPago,
+  useMontoMinimoLink,
 } from "@/hooks/useLinksPago";
+import { errorMontoMinimo } from "@/lib/monto-minimo";
 import { buildResolvableUrl } from "@/lib/pay-url";
 import { formatDate } from "@/shared/format";
 import { getPais } from "@/shared/pais";
@@ -14,6 +16,7 @@ import {
   banderasUnicas as calcularBanderasUnicas,
   expiraEnDmy,
   expiraEnIso,
+  montoProductos,
   type ComercioBandera,
 } from "../utils";
 
@@ -37,6 +40,7 @@ export function useGenerarLink({
   const legajo = cliente?.legajo ?? "";
   const { data: userComercios = [] } = useComerciosUsuario(cliente?.legajo, cliente?.mail);
   const crearLink = useCrearLinkPago();
+  const { data: montoMinimo = 0 } = useMontoMinimoLink();
 
   const [open, setOpen] = useState(false);
   const [partial, setPartial] = useState(false);
@@ -60,6 +64,9 @@ export function useGenerarLink({
   useEffect(() => {
     if (banderasUnicas) setMethods(banderasUnicas.map((b) => b.methodId));
   }, [banderasUnicas]);
+
+  const total = montoProductos(products.filter((p) => selected.includes(p.id)));
+  const errorMinimo = errorMontoMinimo(total, montoMinimo, moneda);
 
   const toggleMethod = (id: string) => {
     setMethods((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -96,6 +103,10 @@ export function useGenerarLink({
     }
     if (!comercioId) {
       toast.error("Selecciona un comercio");
+      return;
+    }
+    if (errorMinimo) {
+      toast.error(errorMinimo);
       return;
     }
     const selectedComercio = userComercios.find((c) => c.id === comercioId);
@@ -165,6 +176,8 @@ export function useGenerarLink({
   };
 
   return {
+    total,
+    errorMinimo,
     generando,
     open,
     abrir,
