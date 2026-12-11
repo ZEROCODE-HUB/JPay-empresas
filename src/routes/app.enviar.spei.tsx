@@ -34,7 +34,10 @@ function Page() {
           }
         />
       ) : !cuenta.data?.cuenta ? (
-        <ActivaCuentaSpeiAviso cuenta={cuenta.data} para="enviar transferencias SPEI" />
+        <ActivaCuentaSpeiAviso
+          cuenta={cuenta.data}
+          para="enviar transferencias SPEI, una a una o en lote (las grandes pasan por aprobación)"
+        />
       ) : (
         <div className="space-y-4">
           <TransferirSpeiCard

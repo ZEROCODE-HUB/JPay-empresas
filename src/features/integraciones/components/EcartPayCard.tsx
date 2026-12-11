@@ -108,8 +108,10 @@ export function EcartPayCard({ comercioId }: { comercioId: string }) {
       ) : (
         <div className="mt-5 rounded-md border border-primary-200 bg-primary-50 p-4">
           <p className="text-sm text-black-500">
-            Si ya tienes tu cuenta de cobros, vincúlala con tu usuario. Si todavía no la tienes o
-            necesitas ayuda, escríbenos y un ejecutivo de {brand.name} la activa contigo.
+            Si ya tienes tu cuenta de cobros, vincúlala: se abre la página del procesador de pagos
+            para que inicies sesión con esa cuenta y autorices a {brand.name}. Si todavía no la
+            tienes, no podrás iniciar sesión ahí: pide la activación y un ejecutivo de {brand.name}{" "}
+            la abre contigo.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <BtnPrimary onClick={iniciar} disabled={conectar.isPending}>
