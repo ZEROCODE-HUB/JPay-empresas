@@ -6,6 +6,7 @@ import { mensajeError } from "@/shared/errores";
 import { brand } from "@/brand/brand";
 
 const RFC = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
+const MENSAJE_EN_ACTIVACION = "Esta función se está activando; te avisamos cuando esté lista.";
 
 /**
  * Aviso para vincular la CLABE de la cuenta del cliente (Cobre, banco TESORED) como cuenta de
@@ -24,6 +25,14 @@ export function ActivarRetirosAviso() {
   if (!d || d.vinculada || d.clabes.length === 0) return null;
   const clabe = d.clabes[0];
   const faltaRfc = !d.rfc;
+
+  if (d.enActivacion)
+    return (
+      <Card className="mb-4 border-primary-200 bg-primary-50">
+        <h2 className="font-semibold">Retiros a tu cuenta {brand.name}</h2>
+        <p className="mt-1 text-sm text-black-500">{MENSAJE_EN_ACTIVACION}</p>
+      </Card>
+    );
 
   const enviarCodigo = () =>
     m.enviarCodigo.mutate(undefined, {

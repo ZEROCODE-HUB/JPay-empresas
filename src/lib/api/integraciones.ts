@@ -166,6 +166,8 @@ export type PreparacionCuentaRetiro = {
   rfc: string | null;
   /** Alguna CLABE de la cuenta ya es cuenta de retiro en el procesador. */
   vinculada: boolean;
+  /** El procesador todavía no habilitó el alta de cuentas de retiro para la plataforma. */
+  enActivacion?: boolean;
   clabes: ClabeParaRetiro[];
 };
 

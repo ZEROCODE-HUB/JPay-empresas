@@ -27,7 +27,8 @@ import {
   retiroDeEcart,
 } from "../_shared/ecartpay.ts";
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
-import { handler, HttpError, json, readJson, serviceClient } from "../_shared/http.ts";
+import { esAdmin, handler, HttpError, json, readJson, serviceClient } from "../_shared/http.ts";
+import { mensajeErrorRetiro, retirosEnActivacion } from "../_shared/retiros.ts";
 import { brand } from "../_shared/brand.ts";
 import { modoCobre } from "../_shared/cobre.ts";
 
@@ -63,9 +64,13 @@ Deno.serve(
       body.accion === "crear_cuenta"
     ) {
       try {
-        return json(await cuentaDeRetiro(sb, ecart, comercioId, body));
+        return json(await cuentaDeRetiro(sb, ecart, conexion.id, comercioId, body));
       } catch (e) {
-        if (e instanceof EcartPayError) throw new HttpError(502, mensajeEcart(e));
+        if (e instanceof EcartPayError)
+          throw new HttpError(
+            e.status === 403 ? 409 : 502,
+            mensajeErrorRetiro(e.status, e.message, await esAdmin(req)),
+          );
         throw e;
       }
     }
@@ -180,6 +185,7 @@ async function datosDelCliente(sb: SupabaseClient, comercioId: string) {
 async function cuentaDeRetiro(
   sb: SupabaseClient,
   ecart: ClienteEcart,
+  conexionId: string,
   comercioId: string,
   b: Body,
 ) {
@@ -192,8 +198,13 @@ async function cuentaDeRetiro(
   const bancos = await ecart.get<unknown>("/api/banks", { country: "MX" });
 
   if (b.accion === "preparar_cuenta") {
-    const registradas = await ecart.get<unknown>("/api/payment-methods", { limit: 50 });
+    const [registradas, { data: conexion }] = await Promise.all([
+      ecart.get<unknown>("/api/payment-methods", { limit: 50 }),
+      sb.from("comercio_proveedores").select("scopes").eq("id", conexionId).maybeSingle(),
+    ]);
     return {
+      // Sin el permiso para mandar el código el alta no se puede hacer (lo habilita el procesador).
+      enActivacion: retirosEnActivacion(conexion?.scopes),
       titular: datos.titular,
       rfc: datos.rfc,
       // Vinculada: alguna CLABE de Cobre del cliente ya es cuenta de retiro en Ecart Pay.
@@ -236,11 +247,4 @@ async function cuentaDeRetiro(
     otp: codigo,
   });
   return { cuenta: cuentaRetiroDeEcart(creada ?? {}) };
-}
-
-/** Mensaje claro para los errores más comunes de Ecart Pay al crear la cuenta. */
-function mensajeEcart(e: EcartPayError): string {
-  if (e.status === 403)
-    return "Falta el permiso para crear cuentas de retiro: vuelve a activar los cobros con tarjeta en Conexiones";
-  return `No se pudo completar la operación: ${e.message}`;
 }
