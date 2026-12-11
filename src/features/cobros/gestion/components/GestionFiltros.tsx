@@ -1,5 +1,6 @@
 import { Filter, Search } from "lucide-react";
-import { Card, Input, Label } from "@/components/portal-shell";
+import { Card, Input } from "@/components/portal-shell";
+import { RangoFechas } from "@/shared/ui/rango-fechas";
 import type { LoteEstado } from "@/lib/api/cobros-masivos";
 import { ESTADOS_LOTE, ESTADO_LOTE_LABEL } from "../../estados";
 import type { useGestionLotes } from "../hooks/useGestionLotes";
@@ -10,7 +11,7 @@ type Filtros = ReturnType<typeof useGestionLotes>["filtros"];
 export function GestionFiltros({ f }: { f: Filtros }) {
   return (
     <Card className="mb-6">
-      <div className="flex flex-wrap gap-3 items-center">
+      <div className="flex flex-wrap gap-3 items-end">
         <div className="relative w-full sm:flex-1 sm:min-w-[200px]">
           <Search
             size={14}
@@ -38,24 +39,13 @@ export function GestionFiltros({ f }: { f: Filtros }) {
             ))}
           </select>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Label>Desde</Label>
-          <Input
-            type="date"
-            value={f.fechaDesde}
-            onChange={(e) => f.setFechaDesde(e.target.value)}
-            className="h-9 w-36 text-xs"
-          />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Label>Hasta</Label>
-          <Input
-            type="date"
-            value={f.fechaHasta}
-            onChange={(e) => f.setFechaHasta(e.target.value)}
-            className="h-9 w-36 text-xs"
-          />
-        </div>
+        <RangoFechas
+          className="w-full sm:w-auto"
+          desde={f.fechaDesde}
+          hasta={f.fechaHasta}
+          onDesde={f.setFechaDesde}
+          onHasta={f.setFechaHasta}
+        />
       </div>
     </Card>
   );

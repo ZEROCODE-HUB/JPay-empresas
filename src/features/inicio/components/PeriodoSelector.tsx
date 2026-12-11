@@ -1,7 +1,8 @@
 import { FileSpreadsheet, FileText } from "lucide-react";
 import { BtnOutline, Card } from "@/components/portal-shell";
 import type { PeriodoDashboard } from "../hooks/usePeriodoDashboard";
-import { QUICK, type PeriodKey } from "../utils";
+import { RangoFechas } from "@/shared/ui/rango-fechas";
+import { QUICK, toKey, type PeriodKey } from "../utils";
 
 const BOTONES: Array<{ k: PeriodKey; l: string }> = [
   ...QUICK,
@@ -9,36 +10,10 @@ const BOTONES: Array<{ k: PeriodKey; l: string }> = [
   { k: "range", l: "Rango" },
 ];
 
-const CLASE_FECHA = "h-9 px-3 rounded-sm border border-black-100 bg-white text-sm text-black-700";
-
-function CampoFecha({
-  label,
-  value,
-  onChange,
-  min,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  min?: string;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs text-black-400">{label}</span>
-      <input
-        type="date"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        min={min}
-        className={CLASE_FECHA}
-      />
-    </div>
-  );
-}
-
 type Props = { p: PeriodoDashboard; onExport: (fmt: "xlsx" | "pdf") => void };
 
 export function PeriodoSelector({ p, onExport }: Props) {
+  const hoy = toKey(new Date());
   return (
     <Card className="mb-8">
       <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -59,16 +34,32 @@ export function PeriodoSelector({ p, onExport }: Props) {
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <CampoFecha label="Día" value={p.day} onChange={p.setDay} />
-        <CampoFecha label="Desde" value={p.desde} onChange={p.setDesde} />
-        <CampoFecha
-          label="Hasta"
-          value={p.hasta}
-          onChange={p.setHasta}
-          min={p.desde || undefined}
-        />
-        <div className="ml-auto flex gap-2">
+      <div className="flex flex-wrap items-start gap-3">
+        {p.period === "day" && (
+          <label className="text-xs font-semibold text-black-400">
+            Día
+            <input
+              type="date"
+              value={p.day}
+              max={hoy}
+              onChange={(e) => e.target.value && p.setDay(e.target.value)}
+              className="mt-1 block h-10 w-44 rounded-md border border-input bg-card px-3 text-sm text-foreground [color-scheme:light]"
+            />
+          </label>
+        )}
+        {p.period === "range" && (
+          <RangoFechas
+            className="w-full sm:w-auto"
+            desde={p.desde}
+            hasta={p.hasta}
+            onDesde={p.setDesde}
+            onHasta={p.setHasta}
+            max={hoy}
+          />
+        )}
+        <div
+          className={`ml-auto flex gap-2 ${p.period === "day" || p.period === "range" ? "sm:mt-5" : ""}`}
+        >
           <BtnOutline onClick={() => onExport("xlsx")}>
             <FileSpreadsheet size={14} /> Excel
           </BtnOutline>

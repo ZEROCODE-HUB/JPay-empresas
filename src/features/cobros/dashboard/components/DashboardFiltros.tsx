@@ -1,12 +1,13 @@
 import { Download, FileSpreadsheet } from "lucide-react";
-import { BtnOutline, Input, Label } from "@/components/portal-shell";
+import { BtnOutline } from "@/components/portal-shell";
+import { RangoFechas } from "@/shared/ui/rango-fechas";
 
 const PRESETS = [
-  { label: "7 dias", days: 7 },
-  { label: "15 dias", days: 15 },
-  { label: "30 dias", days: 30 },
-  { label: "60 dias", days: 60 },
-  { label: "90 dias", days: 90 },
+  { label: "7 días", days: 7 },
+  { label: "15 días", days: 15 },
+  { label: "30 días", days: 30 },
+  { label: "60 días", days: 60 },
+  { label: "90 días", days: 90 },
   { label: "Todos", days: 9999 },
 ];
 
@@ -31,13 +32,13 @@ export function DashboardFiltros({
   onPdf: () => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2 mb-6">
+    <div className="flex flex-wrap items-start gap-2 mb-6">
       {PRESETS.map((p) => (
         <button
           key={p.days}
           onClick={() => onPreset(p.label, p.days)}
           className={
-            "px-4 py-2 rounded-lg text-xs font-semibold border transition " +
+            "h-10 sm:mt-5 px-4 rounded-lg text-xs font-semibold border transition " +
             (periodo === p.label
               ? "bg-secondary-50 text-secondary-600 border-transparent"
               : "bg-card hover:bg-muted")
@@ -46,32 +47,21 @@ export function DashboardFiltros({
           {p.label}
         </button>
       ))}
-      <div className="flex items-center gap-2 ml-auto">
-        <div className="flex items-center gap-1.5">
-          <Label>Desde</Label>
-          <Input
-            type="date"
-            value={desde}
-            onChange={(e) => onDesde(e.target.value)}
-            className="h-9 w-36 text-xs"
-          />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Label>Hasta</Label>
-          <Input
-            type="date"
-            value={hasta}
-            onChange={(e) => onHasta(e.target.value)}
-            className="h-9 w-36 text-xs"
-          />
-        </div>
+      <RangoFechas
+        className="w-full sm:w-auto sm:ml-auto"
+        desde={desde}
+        hasta={hasta}
+        onDesde={onDesde}
+        onHasta={onHasta}
+      />
+      <div className="flex gap-2 sm:mt-5">
+        <BtnOutline className="h-9 px-3 text-xs" onClick={onExcel}>
+          <FileSpreadsheet size={14} /> Excel
+        </BtnOutline>
+        <BtnOutline className="h-9 px-3 text-xs" onClick={onPdf}>
+          <Download size={14} /> PDF
+        </BtnOutline>
       </div>
-      <BtnOutline className="h-9 px-3 text-xs" onClick={onExcel}>
-        <FileSpreadsheet size={14} /> Excel
-      </BtnOutline>
-      <BtnOutline className="h-9 px-3 text-xs" onClick={onPdf}>
-        <Download size={14} /> PDF
-      </BtnOutline>
     </div>
   );
 }

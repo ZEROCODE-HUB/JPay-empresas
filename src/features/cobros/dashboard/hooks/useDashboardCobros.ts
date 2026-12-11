@@ -32,7 +32,7 @@ const NO_COBRADAS_VACIO: NoCobradasData = {
 
 /** Período del dashboard (presets o rango personalizado) y todos sus datos. */
 export function useDashboardCobros() {
-  const [filter, setFilter] = useState<PeriodFilter>(periodFilter("30 dias", 30));
+  const [filter, setFilter] = useState<PeriodFilter>(periodFilter("30 días", 30));
   const [customDesde, setCustomDesde] = useState("");
   const [customHasta, setCustomHasta] = useState("");
 
