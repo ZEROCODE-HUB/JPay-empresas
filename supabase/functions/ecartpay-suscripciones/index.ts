@@ -76,11 +76,9 @@ Deno.serve(
         case "sincronizar":
           return json(await sincronizarSuscripcion(ctx, await propia()));
         case "pausar":
-          return json(await cambiarEstadoSuscripcion(ctx, await propia(), "paused"));
         case "reanudar":
-          return json(await cambiarEstadoSuscripcion(ctx, await propia(), "active"));
         case "cancelar":
-          return json(await cambiarEstadoSuscripcion(ctx, await propia(), "cancelled"));
+          return json(await cambiarEstadoSuscripcion(ctx, await propia(), body.accion));
         case "renovar_link":
           return json(await renovarLink(ctx, await propia()));
         case "reintentar":

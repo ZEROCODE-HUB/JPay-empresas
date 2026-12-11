@@ -113,6 +113,8 @@ export async function clienteEcart(
 
 const ESTADO_SUSCRIPCION: Record<string, string> = {
   active: "activa",
+  // Ecart Pay pide y devuelve "pause" (su documentación dice "paused", que rechaza con 422).
+  pause: "pausada",
   paused: "pausada",
   cancelled: "cancelada",
   canceled: "cancelada",
@@ -402,12 +404,22 @@ export async function procesarPagoDeSuscripcion(
   return `pago de suscripción · ${n} sincronizada${n === 1 ? "" : "s"}`;
 }
 
+/** Estado que se manda a Ecart Pay para cada acción (verificado en sandbox el 11/12/2026). */
+export const ESTADO_ECART_POR_ACCION = {
+  pausar: "pause",
+  reanudar: "active",
+  cancelar: "cancelled",
+} as const;
+
+export type AccionEstadoSuscripcion = keyof typeof ESTADO_ECART_POR_ACCION;
+
 /** Pausa, reanuda o cancela en Ecart Pay (PUT /api/subscriptions/{id}) y guarda el resultado. */
 export async function cambiarEstadoSuscripcion(
   ctx: Contexto,
   fila: Obj,
-  estado: "active" | "paused" | "cancelled",
+  accion: AccionEstadoSuscripcion,
 ): Promise<Obj> {
+  const estado = ESTADO_ECART_POR_ACCION[accion];
   if (!s(fila.id_externo)) throw new HttpError(409, "La suscripción todavía no está registrada");
   if (fila.estado === "cancelada" || fila.estado === "terminada")
     throw new HttpError(409, "La suscripción ya terminó");
@@ -775,7 +787,8 @@ export async function procesarAvisoRecurrente(
     const fallo =
       evento === "subscription.payment_failed" ||
       evento === "subscription.paused" ||
-      (evento === "subscription.notify" && /payment.*fail|paused/i.test(mensaje));
+      evento === "subscription.pause" ||
+      (evento === "subscription.notify" && /payment.*fail|pause/i.test(mensaje));
     // Los cobros exitosos ya los registró sincronizarSuscripcion (last_payment_date).
     if (confirmado && fallo) {
       await sb.from("cobros_recurrentes").upsert(

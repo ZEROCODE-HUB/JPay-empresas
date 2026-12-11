@@ -1,5 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import {
+  ESTADO_ECART_POR_ACCION,
   ordenEsDeDomiciliacion,
   clabeValida,
   domiciliacionAEcart,
@@ -99,6 +100,15 @@ Deno.test("suscripción: estado y link desde la respuesta de Ecart Pay", () => {
   assertEquals(r.ultimo_error, "último error");
   assertEquals(r.checkout_link, "https://sandbox.ecartpay.com/subscriptions/sub_1");
   assertEquals("estado" in suscripcionDeEcart({ id: "x", status: "rara" }), false);
+});
+
+// Bug del 11/12/2026: se mandaba "paused" y Ecart Pay respondía 422 («must be one of [active,
+// pause, cancelled]»), así que ninguna suscripción se podía pausar.
+Deno.test("suscripción: pausar manda y reconoce el estado «pause» de Ecart Pay", () => {
+  assertEquals(ESTADO_ECART_POR_ACCION.pausar, "pause");
+  assertEquals(ESTADO_ECART_POR_ACCION.reanudar, "active");
+  assertEquals(ESTADO_ECART_POR_ACCION.cancelar, "cancelled");
+  assertEquals(suscripcionDeEcart({ id: "sub_1", status: "pause" }).estado, "pausada");
 });
 
 Deno.test("domiciliación: CLABE y validación", () => {
