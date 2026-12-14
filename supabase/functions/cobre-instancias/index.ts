@@ -31,6 +31,7 @@
 
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { CobreError, modoCobre } from "../_shared/cobre.ts";
+import { motivoClavesRechazadas } from "../_shared/cobre-claves.ts";
 import {
   claveWebhookCobre,
   conexionCobre,
@@ -409,7 +410,11 @@ async function conectar(sb: SupabaseClient, legajo: string, b: Obj) {
   try {
     await prueba.cliente.token(true);
   } catch (e) {
-    throw new HttpError(422, `Cobre no aceptó las claves: ${mensaje(e)}`);
+    console.error(
+      `cobre-instancias: Cobre rechazó las claves de ${legajo}:`,
+      e instanceof CobreError ? `${e.status} ${e.message}` : String(e),
+    );
+    throw new HttpError(422, motivoClavesRechazadas(e));
   }
   // 2. Guardar la instancia. La clave de avisos se genera aquí y nunca sale del servidor; al
   //    reconectar se conserva la que ya firma la suscripción existente.
