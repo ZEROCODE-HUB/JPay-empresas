@@ -2,9 +2,10 @@
 //
 // Archivo compartido: es idéntico en los repos del panel admin y del portal empresas (`npm run shared:check`).
 
-import { assertEquals, assertRejects } from "jsr:@std/assert@1";
+import { assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1";
 import {
   permisoDeSolicitud,
+  proxyCobre,
   _reiniciarCobre,
   aCentavos,
   baseUrlCobre,
@@ -16,6 +17,8 @@ import {
   estadoSubcliente,
   deCentavos,
   depositoSpei,
+  esHostCobre,
+  fetchPorProxy,
   firmarCobre,
   leerEventoCobre,
   modoCobre,
@@ -1166,3 +1169,65 @@ Deno.test("permisoDeSolicitud: qué función de la cuenta usa cada pedido", () =
   assertEquals(permisoDeSolicitud("/subclients", {}), "subclientes");
   assertEquals(permisoDeSolicitud("/money_movements", {}), null);
 });
+
+Deno.test("proxy de salida: solo con URL https y token; si falta algo, directo", () => {
+  assertEquals(proxyCobre(null, "t"), null);
+  assertEquals(proxyCobre("https://salida.example/", ""), null);
+  assertEquals(proxyCobre("https://salida.example/algo/", " t "), {
+    url: "https://salida.example",
+    token: "t",
+  });
+  assertThrows(() => proxyCobre("http://salida.example", "t"), CobreError);
+  assertEquals(esHostCobre("api.cobre.co"), true);
+  assertEquals(esHostCobre("Instancia.Cobre.co"), true);
+  assertEquals(esHostCobre("cobre.co.evil.com"), false);
+  assertEquals(esHostCobre("api.resend.com"), false);
+});
+
+Deno.test(
+  "proxy de salida: Cobre va por el proxy con destino y token; lo demás directo",
+  async () => {
+    const vistos: { url: string; headers: Headers; method?: string; body?: unknown }[] = [];
+    const base: typeof fetch = async (input, init) => {
+      const req = input instanceof Request ? input : null;
+      vistos.push({
+        url: req ? req.url : String(input),
+        headers: new Headers(init?.headers ?? req?.headers),
+        method: init?.method ?? req?.method,
+        body: init?.body,
+      });
+      return new Response(JSON.stringify({ access_token: "tok", expiration_time: 1200 }));
+    };
+    const f = fetchPorProxy({ url: "https://salida.example", token: "secreto" }, base);
+    const c = new CobreCliente({
+      baseUrl: "https://api.cobre.co/v1",
+      credenciales: { userId: "cli_proxy", secret: "s" },
+      fetch: f,
+    });
+    await c.get("/accounts", { limit: 2 });
+    assertEquals(vistos.length, 2);
+    const [auth, cuentas] = vistos;
+    assertEquals(auth.url, "https://salida.example/v1/auth");
+    assertEquals(auth.method, "POST");
+    assertEquals(auth.headers.get("content-type"), "application/json");
+    assertEquals(auth.headers.get("x-jpay-destino"), "api.cobre.co");
+    assertEquals(auth.headers.get("x-jpay-proxy"), "secreto");
+    assertEquals(cuentas.url, "https://salida.example/v1/accounts?limit=2");
+    assertEquals(cuentas.headers.get("authorization"), "Bearer tok");
+    assertEquals(cuentas.headers.get("x-jpay-proxy"), "secreto");
+
+    // Hosts que no son de Cobre (o sin https) no ven el token.
+    await f("https://api.resend.com/emails", { method: "POST" });
+    await f("http://api.cobre.co/v1/auth");
+    assertEquals(vistos[2].url, "https://api.resend.com/emails");
+    assertEquals(vistos[2].headers.get("x-jpay-proxy"), null);
+    assertEquals(vistos[3].url, "http://api.cobre.co/v1/auth");
+    assertEquals(vistos[3].headers.get("x-jpay-proxy"), null);
+
+    // Un Request también se redirige, con sus cabeceras.
+    await f(new Request("https://instancia.cobre.co/v1/balances", { headers: { a: "1" } }));
+    assertEquals(vistos[4].url, "https://salida.example/v1/balances");
+    assertEquals(vistos[4].headers.get("a"), "1");
+    assertEquals(vistos[4].headers.get("x-jpay-destino"), "instancia.cobre.co");
+  },
+);
