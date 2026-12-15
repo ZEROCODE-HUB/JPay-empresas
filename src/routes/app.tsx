@@ -32,6 +32,7 @@ import { usePaisConModulos } from "@/shared/modulos-pais";
 import { filtrarPorModulo } from "@/shared/pais";
 import { RouteSkeleton } from "@/shared/ui/route-skeleton";
 import { usePerfilSesion } from "@/hooks/useCuenta";
+import { useCambiosCuentaSpei } from "@/hooks/useCobre";
 import { getEstadoClientePorCorreo } from "@/lib/api/onboarding";
 import { estadoLoginDesdeCliente } from "@/features/auth/login/utils";
 import { supabase } from "@/lib/supabase";
@@ -155,6 +156,7 @@ function AppLayout() {
   const navMovil = useMemo(() => filtrarPorModulo(NAV_MOVIL, pais), [pais]);
   const { role, setRole } = useDemoMode();
   const { nombre: userName, email: userEmail } = usePerfilSesion();
+  useCambiosCuentaSpei();
 
   useEffect(() => {
     if (role !== "empresa") setRole("empresa");

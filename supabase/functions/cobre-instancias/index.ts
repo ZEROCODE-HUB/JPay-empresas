@@ -39,7 +39,7 @@ import {
   instanciaCobre,
   urlWebhookCobre,
 } from "../_shared/cobre-servidor.ts";
-import { asignarClabeReceptora } from "../_shared/cobre-subclientes.ts";
+import { asignarClabeReceptora, subcuentaReceptora } from "../_shared/cobre-subclientes.ts";
 import { permisosGuardados, revisarPermisosCobre } from "../_shared/cobre-permisos.ts";
 import { esAdmin, handler, HttpError, json, readJson, serviceClient } from "../_shared/http.ts";
 import { brand } from "../_shared/brand.ts";
@@ -197,15 +197,9 @@ async function vincularBalance(sb: SupabaseClient, id: string, cuentaExterna: st
     throw new HttpError(409, "La cuenta no es un Cobre Balance México");
   }
   const clabe = /^\d{18}$/.test(cuenta.account_number ?? "") ? cuenta.account_number! : null;
-  const { data: subs } = await sb
-    .from("subaccounts")
-    .select("id, moneda")
-    .eq("cliente_legajo", inst.clienteLegajo)
-    .eq("estado", "Activa")
-    .order("created_at");
-  const receptora = ((subs ?? []) as { id: string; moneda: string | null }[]).find(
-    (s) => !s.moneda || s.moneda === "MXN",
-  );
+  // Un cliente recién dado de alta no tiene subcuentas: sin receptora la CLABE quedaba sin dueño y
+  // el portal no dejaba operar.
+  const receptora = await subcuentaReceptora(sb, inst.clienteLegajo);
   const { data: existente } = await sb
     .from("cobre_cuentas")
     .select("id, cliente_legajo")
@@ -236,7 +230,7 @@ async function vincularBalance(sb: SupabaseClient, id: string, cuentaExterna: st
         clabe,
         alias: `${brand.name.toUpperCase()} ${inst.clienteLegajo}`.slice(0, 32),
         instancia_id: inst.id,
-        subcuenta_id: receptora?.id ?? null,
+        subcuenta_id: receptora,
         conectividad: cuenta.connectivity?.status ?? null,
       },
       { onConflict: "modo,cuenta_externa_id" },
@@ -244,15 +238,8 @@ async function vincularBalance(sb: SupabaseClient, id: string, cuentaExterna: st
     .select("id, cuenta_externa_id, clabe, conectividad")
     .single();
   if (error) throw new HttpError(500, error.message);
-  if (clabe && receptora) {
-    await asignarClabeReceptora(
-      sb,
-      conexion.modo,
-      fila.id,
-      receptora.id,
-      inst.clienteLegajo,
-      clabe,
-    );
+  if (clabe) {
+    await asignarClabeReceptora(sb, conexion.modo, fila.id, receptora, inst.clienteLegajo, clabe);
   }
   return fila;
 }
