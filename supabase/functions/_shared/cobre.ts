@@ -58,6 +58,55 @@ export function credencialesCobre(): CredencialesCobre | null {
   return userId && secret ? { userId, secret } : null;
 }
 
+// Proxy de salida (IP fija): Cobre obliga a restringir cada credencial por IP y las Edge Functions
+// no tienen IP fija. Con `COBRE_PROXY_URL` y `COBRE_PROXY_TOKEN` todo pedido a un host de Cobre
+// sale por el proxy del VPS (ver Kovasy/infra, app «jpay-salida»); sin ellas va directo.
+export type ProxyCobre = { url: string; token: string };
+
+const HOST_COBRE = /^([a-z0-9-]+\.)*cobre\.co$/;
+
+/** ¿El host es de Cobre? (api.cobre.co, instancias *.cobre.co). */
+export const esHostCobre = (host: string): boolean => HOST_COBRE.test(host.toLowerCase());
+
+/** Proxy configurado; null (ir directo) si falta alguna variable. Exige https. */
+export function proxyCobre(
+  url: string | null | undefined = Deno.env.get("COBRE_PROXY_URL"),
+  token: string | null | undefined = Deno.env.get("COBRE_PROXY_TOKEN"),
+): ProxyCobre | null {
+  const u = url?.trim();
+  const t = token?.trim();
+  if (!u || !t) return null;
+  const base = new URL(u);
+  if (base.protocol !== "https:") throw new CobreError(500, "COBRE_PROXY_URL debe ser https");
+  return { url: base.origin, token: t };
+}
+
+/**
+ * `fetch` que manda por el proxy los pedidos a hosts de Cobre: misma ruta y query contra el
+ * proxy, con el host real en `x-jpay-destino` y el token en `x-jpay-proxy`. El resto, directo.
+ */
+export function fetchPorProxy(proxy: ProxyCobre, base: typeof fetch = fetch): typeof fetch {
+  return (input, init) => {
+    const original = new URL(input instanceof Request ? input.url : String(input));
+    if (original.protocol !== "https:" || !esHostCobre(original.hostname)) {
+      return base(input, init);
+    }
+    const destino = `${proxy.url}${original.pathname}${original.search}`;
+    const headers = new Headers(input instanceof Request ? input.headers : undefined);
+    new Headers(init?.headers).forEach((v, k) => headers.set(k, v));
+    headers.set("x-jpay-destino", original.hostname.toLowerCase());
+    headers.set("x-jpay-proxy", proxy.token);
+    if (input instanceof Request) return base(new Request(destino, input), { ...init, headers });
+    return base(destino, { ...init, headers });
+  };
+}
+
+/** `fetch` para hablar con Cobre: por el proxy si está configurado, si no directo. */
+export function fetchCobre(base: typeof fetch = fetch): typeof fetch {
+  const proxy = proxyCobre();
+  return proxy ? fetchPorProxy(proxy, base) : base;
+}
+
 export const aCentavos = (unidades: number): number => Math.round(unidades * 100);
 export const deCentavos = (centavos: number): number => Math.round(centavos) / 100;
 
@@ -120,7 +169,7 @@ export class CobreCliente {
   private readonly ahora: () => number;
 
   constructor(private readonly o: Opciones) {
-    this.f = o.fetch ?? fetch;
+    this.f = o.fetch ?? fetchCobre();
     this.ahora = o.ahora ?? Date.now;
   }
 

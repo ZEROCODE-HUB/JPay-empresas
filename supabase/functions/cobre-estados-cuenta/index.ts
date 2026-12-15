@@ -13,7 +13,7 @@
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import { unzipSync } from "npm:fflate@0.8.2";
-import { CobreError } from "../_shared/cobre.ts";
+import { CobreError, fetchCobre } from "../_shared/cobre.ts";
 import { conexionCobre, instanciaCobre, type ConexionCobre } from "../_shared/cobre-servidor.ts";
 import {
   esAdmin,
@@ -242,7 +242,7 @@ async function descargar(sb: SupabaseClient, legajo: string, cuentaId: string, p
     throw e;
   }
   if (!link?.download_url) return { estado: "generando" };
-  const res = await fetch(link.download_url);
+  const res = await fetchCobre()(link.download_url);
   if (!res.ok) throw new HttpError(502, `No se pudo bajar el archivo de Cobre (${res.status})`);
   const bytes = new Uint8Array(await res.arrayBuffer());
   const pdf = extraerPdf(bytes);
