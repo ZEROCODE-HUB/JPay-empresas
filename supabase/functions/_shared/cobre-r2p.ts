@@ -39,6 +39,30 @@ const limpiar = (v: string) =>
     .trim()
     .toUpperCase();
 
+export const MOTIVO_SIN_R2P = "Los cobros con CLABE todavía no están activos en esta cuenta.";
+
+/**
+ * Rechazo claro de Cobre: el cobro no se creó y no se reintenta. G005 (función no habilitada en
+ * la cuenta) es definitivo aunque llegue con un estado 5xx; sin respuesta clara se reintenta.
+ */
+export function rechazoDefinitivo(e: unknown): e is CobreError {
+  if (!(e instanceof CobreError)) return false;
+  if (e.codigo === "G005") return true;
+  return e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429;
+}
+
+async function marcarNoGenerado(
+  sb: SupabaseClient,
+  id: string,
+  codigo: string | null,
+  motivo: string,
+) {
+  await sb
+    .from("cobre_cobros_r2p")
+    .update({ estado: "error_envio", codigo, motivo, updated_at: new Date().toISOString() })
+    .eq("id", id);
+}
+
 /** Cuerpo de POST /counterparties para el pagador de un R2P (geo `mex`, tipo `r2p_spei`). */
 export function contraparteR2p(p: Pagador): Obj {
   const nombre = limpiar(p.nombre);
@@ -127,22 +151,21 @@ export async function emitirCobroR2p(
       fila.external_id,
     );
   } catch (e) {
-    if (
-      e instanceof CobreError &&
-      e.status >= 400 &&
-      e.status < 500 &&
-      e.status !== 408 &&
-      e.status !== 429
-    ) {
-      await sb
-        .from("cobre_cobros_r2p")
-        .update({
-          estado: "error_envio",
-          codigo: e.codigo,
-          motivo: e.message,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", fila.id);
+    if (rechazoDefinitivo(e)) {
+      if (e.codigo === "G005") {
+        // La cuenta no tiene los cobros con CLABE: el portal ofrece pedir que los activen.
+        await sb.rpc("cobre_permisos_fijar", {
+          p_modo: conexion.modo,
+          p_conexion: conexion.instanciaId ?? "matriz",
+          p_permisos: { r2p: false },
+        });
+      }
+      await marcarNoGenerado(
+        sb,
+        fila.id,
+        e.codigo,
+        e.codigo === "G005" ? MOTIVO_SIN_R2P : e.message,
+      );
     }
     throw e;
   }

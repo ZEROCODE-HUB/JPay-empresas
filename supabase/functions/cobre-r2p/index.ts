@@ -15,7 +15,13 @@
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { CobreError } from "../_shared/cobre.ts";
 import { conexionDeCliente, type ConexionCobre } from "../_shared/cobre-servidor.ts";
-import { aplicarEstadoCobroR2p, emitirCobroR2p, nuevoExternalR2p } from "../_shared/cobre-r2p.ts";
+import {
+  aplicarEstadoCobroR2p,
+  emitirCobroR2p,
+  MOTIVO_SIN_R2P,
+  nuevoExternalR2p,
+  rechazoDefinitivo,
+} from "../_shared/cobre-r2p.ts";
 import { handler, HttpError, json, readJson, serviceClient, userClient } from "../_shared/http.ts";
 import { brand } from "../_shared/brand.ts";
 
@@ -47,6 +53,7 @@ Deno.serve(
           throw new HttpError(400, "Acción inválida");
       }
     } catch (e) {
+      if (e instanceof CobreError && e.codigo === "G005") throw new HttpError(422, MOTIVO_SIN_R2P);
       if (e instanceof CobreError) {
         throw new HttpError(
           e.status >= 400 && e.status < 500 ? 422 : 502,
@@ -165,7 +172,7 @@ async function crear(
     return await emitirCobroR2p(sb, conexion, fila);
   } catch (e) {
     // Sin respuesta clara: queda `creando` y la revisión de pendientes reenvía con la misma clave.
-    if (e instanceof CobreError && (e.status >= 500 || e.status === 408 || e.status === 429)) {
+    if (e instanceof CobreError && !rechazoDefinitivo(e)) {
       return { ...fila, aviso: "La CLABE se genera en unos minutos" };
     }
     throw e;
