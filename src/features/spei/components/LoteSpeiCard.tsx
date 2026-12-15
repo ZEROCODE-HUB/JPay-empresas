@@ -1,6 +1,6 @@
 import { esRechazo } from "@/lib/api/errors";
-import { Download } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Download, Upload } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge, BtnOutline, BtnPrimary, Card, Input, Label } from "@/components/portal-shell";
 import { useCuentaSpeiMutaciones } from "@/hooks/useCobre";
@@ -44,6 +44,7 @@ export function LoteSpeiCard({
   const m = useCuentaSpeiMutaciones();
   const pesos = subcuentas.filter((s) => s.moneda === "MXN");
   const [texto, setTexto] = useState("");
+  const archivoRef = useRef<HTMLInputElement>(null);
   const [origen, setOrigen] = useState("");
   const [registrando, setRegistrando] = useState(false);
   const [codigo, setCodigo] = useState<string | null>(null);
@@ -165,11 +166,19 @@ export function LoteSpeiCard({
         <>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <input
+              ref={archivoRef}
               type="file"
               accept=".csv,.txt,.xlsx,.xls"
-              onChange={(e) => cargar(e.target.files?.[0])}
-              className="text-sm"
+              className="hidden"
+              aria-label="Archivo del lote"
+              onChange={(e) => {
+                cargar(e.target.files?.[0]);
+                e.target.value = "";
+              }}
             />
+            <BtnPrimary className="h-12 px-6 text-base" onClick={() => archivoRef.current?.click()}>
+              <Upload size={18} /> {texto ? "Cargar otro archivo" : "Cargar archivo del lote"}
+            </BtnPrimary>
             {texto && (
               <button
                 type="button"
