@@ -239,7 +239,8 @@ export async function crearBalanceComercio(
 }
 
 /** Subcuenta en pesos que recibe la CLABE del Balance; si el cliente no tiene, crea la principal. */
-async function subcuentaReceptora(sb: SupabaseClient, legajo: string): Promise<string> {
+/** Subcuenta en pesos que recibe la CLABE del Balance; si el cliente no tiene, crea la «Operativa». */
+export async function subcuentaReceptora(sb: SupabaseClient, legajo: string): Promise<string> {
   const { data: subs } = await sb
     .from("subaccounts")
     .select("id, moneda")

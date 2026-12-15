@@ -25,6 +25,7 @@ import {
   cotizarEnvio,
 } from "@/lib/api/cobre";
 import type { PersonaKyb } from "@/shared/cobre-kyb";
+import { useRealtimeInvalidate } from "@/shared/realtime";
 import type { EmpresaKyb } from "@/shared/ui/kyb-cobre";
 
 const KEY = ["cobre"] as const;
@@ -33,6 +34,15 @@ const abiertas = (estados: string[]) =>
   estados.some(
     (e) => e === "enviando" || e === "trasladando" || e.startsWith("pendiente") || e === "creando",
   );
+
+/**
+ * Escucha los cambios que hace el equipo en la cuenta SPEI del cliente (conexión, alta,
+ * funciones habilitadas; tabla `cambios_cliente`, migración 1084) y vuelve a pedir lo de la cuenta:
+ * la pantalla cambia sola, sin recargar. Va una vez en el layout del portal.
+ */
+export function useCambiosCuentaSpei() {
+  useRealtimeInvalidate("realtime-cuenta-spei", { cambios_cliente: [KEY] });
+}
 
 /** Solo el estado de la cuenta SPEI del cliente (misma clave de caché que `useCuentaSpei`). */
 export function useEstadoCuentaSpei() {
