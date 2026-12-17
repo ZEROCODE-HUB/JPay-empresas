@@ -11,6 +11,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { handler, json } from "../_shared/http.ts";
+import { datosAltaConFicha, faltaEnAlta } from "../_shared/alta-cliente.ts";
 
 Deno.serve(
   handler(async (req) => {
@@ -41,13 +42,28 @@ Deno.serve(
     // Misma escritura con la que se guardó al registrarse (la búsqueda es exacta).
     const email = correoPedido || correoSesion;
 
-    const { tipoCuenta, nombre, perfil = {}, kyc = {} } = body ?? {};
-    // `cuit` es el nombre anterior de `taxId` (clientes que todavía no envían país).
+    const { perfil = {}, kyc = {} } = body ?? {};
     const pais: string = body?.pais ?? "MX";
-    const taxIdCrudo = String(body?.taxId ?? body?.cuit ?? "");
-    if (!tipoCuenta || !nombre || !taxIdCrudo) {
-      return json({ error: "Faltan tipoCuenta, nombre o identificador fiscal" }, 400);
-    }
+
+    // Si el usuario ya tiene fila (creada por registrar-cliente), se actualiza en lugar de insertar.
+    // Lo que el envío no traiga (tipo, nombre, RFC) se toma de lo ya guardado en su ficha.
+    const { data: existente } = await sb
+      .from("clientes")
+      .select("legajo, cuit, estado, id, tipo_persona, nombre, tax_id")
+      .eq("correo", email)
+      .maybeSingle();
+    // `cuit` es el nombre anterior de `taxId` (clientes que todavía no envían país).
+    const alta = datosAltaConFicha(
+      {
+        tipoCuenta: body?.tipoCuenta,
+        nombre: String(body?.nombre ?? ""),
+        taxId: String(body?.taxId ?? body?.cuit ?? ""),
+      },
+      existente,
+    );
+    const falta = faltaEnAlta(alta);
+    if (falta) return json({ error: falta }, 400);
+    const { tipoCuenta, nombre, taxId: taxIdCrudo } = alta;
     const tipoPersona = tipoCuenta === "juridica" ? "juridica" : "fisica";
     const fiscal = identificadorFiscal(pais, tipoPersona, taxIdCrudo);
     if ("error" in fiscal) return json({ error: fiscal.error }, 400);
@@ -93,14 +109,8 @@ Deno.serve(
         ? `Ya existe una cuenta con ese ${etiquetaFiscal}`
         : null;
 
-    // Si el usuario ya tiene fila en pendiente_verificacion/registrado (creada por registrar-cliente), hacer UPDATE en lugar de INSERT
     let legajo: string;
     let clienteId: string | null = null;
-    const { data: existente } = await sb
-      .from("clientes")
-      .select("legajo, cuit, estado, id")
-      .eq("correo", email)
-      .maybeSingle();
     const esAltaNueva = !existente;
     // Una cuenta que ya salió del alta (activada, suspendida…) no se reescribe desde el portal.
     if (

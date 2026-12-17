@@ -1,8 +1,9 @@
-﻿import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AuthShell,
+  AvisoAlta,
   FormTitle,
   PrimaryButton,
   SecondaryButton,
@@ -14,9 +15,14 @@ import { CampoIdentificador, SelectRegimen } from "@/features/onboarding/compone
 import { useOnboarding, type DatosPersonales as Datos } from "@/lib/onboarding-store";
 import { pageTitle } from "@/brand/brand";
 import { useDatosPersonalesGuardados } from "@/hooks/useOnboarding";
+import { getTipoCuentaActual, guardarDatosPersonales } from "@/lib/api/onboarding";
+import { guardarEnFicha } from "@/features/onboarding/guardarEnFicha";
 import { getPais } from "@/shared/pais";
 
 export const Route = createFileRoute("/onboarding/datos-personales")({
+  validateSearch: (s: Record<string, unknown>): { falta?: boolean } => ({
+    falta: s.falta === true || s.falta === "true" ? true : undefined,
+  }),
   head: () => ({
     meta: [
       { title: pageTitle("Validación de datos personales") },
@@ -41,8 +47,10 @@ const VACIO: Datos = {
 
 function DatosPersonales() {
   const nav = useNavigate();
+  const { falta } = Route.useSearch();
   const pais = getPais();
-  const { tipoCuenta, datosPersonales, setDatosPersonales } = useOnboarding();
+  const { tipoCuenta, setTipo, datosPersonales, setDatosPersonales } = useOnboarding();
+  const [guardando, setGuardando] = useState(false);
   const [step, setStep] = useState(0);
   const [f, setF] = useState<Datos>({ ...VACIO, ...datosPersonales });
   const [err, setErr] = useState<Record<string, string>>({});
@@ -96,20 +104,33 @@ function DatosPersonales() {
     return Object.keys(e).length === 0;
   };
 
-  const next = () => {
+  const next = async () => {
     if (step === 0 && !validateStep0()) return;
     if (step === 1 && !validateStep1()) return;
-    if (step === 2) {
-      setDatosPersonales({
-        ...f,
-        taxId: fiscal.normalizar(f.taxId),
-        idPersonal: pais.personal ? pais.personal.normalizar(f.idPersonal) : "",
-        cuentaBancaria: pais.cuentaBancaria.normalizar(f.cuentaBancaria),
-      });
-      if (tipoCuenta === "juridica") return nav({ to: "/onboarding/datos-empresa" });
-      return nav({ to: "/onboarding/kyc" });
+    if (step < 2) return setStep(step + 1);
+    const datos = {
+      ...f,
+      taxId: fiscal.normalizar(f.taxId),
+      idPersonal: pais.personal ? pais.personal.normalizar(f.idPersonal) : "",
+      cuentaBancaria: pais.cuentaBancaria.normalizar(f.cuentaBancaria),
+    };
+    setGuardando(true);
+    // El navegador puede no saber el tipo de cuenta (verificó el correo en otro lado): sin esto,
+    // una empresa se saltaba los datos de la empresa y el alta fallaba al finalizar.
+    const tipo = tipoCuenta ?? (await getTipoCuentaActual().catch(() => null));
+    if (tipo && !tipoCuenta) setTipo(tipo);
+    // En una cuenta de empresa estos son los datos del representante: el RFC de la ficha es el de la empresa.
+    const errRfc =
+      tipo === "juridica"
+        ? null
+        : await guardarEnFicha((email) => guardarDatosPersonales(email, datos), fiscal.etiqueta);
+    setGuardando(false);
+    if (errRfc) {
+      setErr({ taxId: errRfc });
+      return setStep(0);
     }
-    setStep(step + 1);
+    setDatosPersonales(datos);
+    return nav({ to: tipo === "juridica" ? "/onboarding/datos-empresa" : "/onboarding/kyc" });
   };
 
   return (
@@ -124,6 +145,7 @@ function DatosPersonales() {
       step={`Paso ${step + 1} de 3`}
     >
       <FormTitle eyebrow="KYC · Datos personales" title="Validación de datos personales" />
+      {falta && <AvisoAlta>Completa tus datos personales para terminar tu alta.</AvisoAlta>}
       <Stepper steps={STEPS} current={step} />
 
       {step === 0 && (
@@ -216,7 +238,9 @@ function DatosPersonales() {
           <div className="mt-8 flex flex-col sm:flex-row gap-3">
             <SecondaryButton onClick={() => setStep(1)}>Atrás</SecondaryButton>
             <div className="flex-1">
-              <PrimaryButton onClick={next}>Siguiente paso</PrimaryButton>
+              <PrimaryButton onClick={next} disabled={guardando}>
+                {guardando ? "Guardando..." : "Siguiente paso"}
+              </PrimaryButton>
             </div>
           </div>
         </div>

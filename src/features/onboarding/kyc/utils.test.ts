@@ -3,6 +3,9 @@ import {
   ARCHIVOS_VACIOS,
   archivosDesdeDocumentos,
   armarAlta,
+  datosEmpresaDesdeCliente,
+  datosPersonalesDesdeCliente,
+  pasoFaltante,
   puedeAvanzar,
   validarDomicilio,
   type Domicilio,
@@ -119,5 +122,63 @@ describe("armarAlta", () => {
     expect(
       armarAlta(addr, "fisica", registro, { taxId: "GODE561231GR8" }, {}).perfil.representante,
     ).toBeUndefined();
+  });
+});
+
+describe("pasoFaltante", () => {
+  const empresa = { taxId: "AAA010101AAA", nombreLegal: "ACME SA de CV" };
+  it("una empresa sin RFC o razón social vuelve a los datos de la empresa", () => {
+    expect(pasoFaltante("juridica", { taxId: "GODE561231GR8" }, {})).toBe("datos-empresa");
+    expect(pasoFaltante("juridica", {}, { taxId: "AAA010101AAA" })).toBe("datos-empresa");
+    expect(pasoFaltante("juridica", {}, empresa)).toBeNull();
+  });
+  it("una persona física sin RFC vuelve a sus datos personales", () => {
+    expect(pasoFaltante("fisica", {}, empresa)).toBe("datos-personales");
+    expect(pasoFaltante("fisica", { taxId: "GODE561231GR8" }, {})).toBeNull();
+  });
+  it("sin tipo de cuenta vuelve al primer paso", () => {
+    expect(pasoFaltante(null, { taxId: "GODE561231GR8" }, empresa)).toBe("datos-personales");
+  });
+});
+
+describe("datos guardados en la ficha", () => {
+  it("empresa: mapea solo lo que tiene valor", () => {
+    expect(
+      datosEmpresaDesdeCliente({
+        tax_id: "AAA010101AAA",
+        regimen_fiscal: "601",
+        cuenta_bancaria: null,
+        fecha_inscripcion: "2020-01-01",
+        tipo_sociedad: "S.A. de C.V.",
+        nombre_legal: "ACME",
+        nombre_fantasia: "",
+      }),
+    ).toEqual({
+      taxId: "AAA010101AAA",
+      regimenFiscal: "601",
+      fechaInscripcion: "2020-01-01",
+      tipoId: "S.A. de C.V.",
+      nombreLegal: "ACME",
+    });
+  });
+  it("persona: conserva el PEP y omite vacíos", () => {
+    expect(
+      datosPersonalesDesdeCliente({
+        genero: "Femenino",
+        tax_id: "GODE561231GR8",
+        id_personal: null,
+        regimen_fiscal: null,
+        cuenta_bancaria: null,
+        ocupacion: null,
+        origen_fondos: null,
+        es_pep: false,
+      }),
+    ).toEqual({ genero: "Femenino", taxId: "GODE561231GR8", esPEP: false });
+  });
+});
+
+describe("armarAlta sin datos del registro en el navegador", () => {
+  it("persona física: el nombre queda vacío, no «undefined undefined»", () => {
+    expect(armarAlta(addr, "fisica", {}, { taxId: "GODE561231GR8" }, {}).nombre).toBe("");
   });
 });

@@ -1,9 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useOnboarding } from "@/lib/onboarding-store";
-import { submitOnboarding, fileToB64, getTipoPersonaPorCorreo } from "@/lib/api/onboarding";
-import { getUsuarioActual } from "@/lib/api/auth";
+import { submitOnboarding, fileToB64 } from "@/lib/api/onboarding";
 import { usePrefillKyc } from "@/hooks/useOnboarding";
+import { getEmailUsuarioActual } from "@/lib/api/auth";
 import {
   ARCHIVOS_VACIOS,
   archivosDesdeDocumentos,
@@ -13,7 +13,9 @@ import {
   validarDomicilio,
   type ArchivosKyc,
   type Domicilio,
+  type PasoFaltante,
 } from "../utils";
+import { completarDatosAlta } from "../completarDatosAlta";
 
 import { getPais } from "@/shared/pais";
 /** Estado del wizard KYC: documentos, domicilio, prefill y envío del alta. */
@@ -65,6 +67,21 @@ export function useKycWizard() {
     }));
   }, [prefill]);
 
+  // Sin los datos de la empresa (o personales) no se puede finalizar: se recuperan del servidor
+  // o se vuelve a ese paso con un aviso, en vez de dejar llegar a «Finalizar» y fallar ahí.
+  const volverA = (paso: Exclude<PasoFaltante, null>) =>
+    nav({ to: `/onboarding/${paso}`, search: { falta: true } });
+  useEffect(() => {
+    let vigente = true;
+    completarDatosAlta().then((paso) => {
+      if (vigente && paso) volverA(paso);
+    });
+    return () => {
+      vigente = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al entrar al KYC
+  }, []);
+
   const canNext = puedeAvanzar(step, files);
 
   const finish = async () => {
@@ -73,28 +90,14 @@ export function useKycWizard() {
     if (Object.keys(e).length) return;
     setKyc(addr);
 
-    // Leer el estado fresco del store (no la referencia estancada de la última renderización)
-    const estado = useOnboarding.getState();
-    let { tipoCuenta, registro } = estado;
-    const { datosPersonales, datosEmpresa } = estado;
-    // Fallback si el store perdió datos (ej: login directo sin pasar por registro)
-    if (!registro.email || !tipoCuenta) {
-      try {
-        const user = await getUsuarioActual();
-        const mail = user?.email ?? "";
-        if (mail && !registro.email) registro = { ...registro, email: mail };
-        if (!tipoCuenta) {
-          const metaTipo = (user?.user_metadata as { tipoCuenta?: string } | undefined)?.tipoCuenta;
-          if (metaTipo === "juridica" || metaTipo === "fisica") tipoCuenta = metaTipo;
-          else {
-            const tipoPersona = await getTipoPersonaPorCorreo(mail);
-            if (tipoPersona) tipoCuenta = tipoPersona === "juridica" ? "juridica" : "fisica";
-          }
-        }
-      } catch {
-        /* ignore fallback */
-      }
+    const paso = await completarDatosAlta();
+    if (paso) {
+      volverA(paso);
+      return;
     }
+    // Estado fresco del store (no la referencia de la última renderización).
+    const { tipoCuenta, registro, datosPersonales, datosEmpresa } = useOnboarding.getState();
+    const email = registro.email || (await getEmailUsuarioActual()) || "";
     const { perfil, taxId, nombre } = armarAlta(
       addr,
       tipoCuenta,
@@ -113,7 +116,7 @@ export function useKycWizard() {
       setSubmitting(true);
       setSubmitError(null);
       await submitOnboarding({
-        email: registro.email ?? "",
+        email,
         tipoCuenta: tipoCuenta as "fisica" | "juridica",
         nombre: nombre ?? "",
         pais: getPais().codigo,

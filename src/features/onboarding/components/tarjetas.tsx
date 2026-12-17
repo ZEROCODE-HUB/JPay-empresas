@@ -73,3 +73,15 @@ export function EmptyRow({
     </tr>
   );
 }
+
+/** Aviso destacado arriba de un formulario del alta (por ejemplo, el paso que falta completar). */
+export function AvisoAlta({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role="alert"
+      className="mb-6 rounded-md border border-highlight-300 bg-highlight-50 p-4 text-sm font-semibold text-black-800"
+    >
+      {children}
+    </p>
+  );
+}

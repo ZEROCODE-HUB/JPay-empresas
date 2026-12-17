@@ -1,7 +1,8 @@
-﻿import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   AuthShell,
+  AvisoAlta,
   Field,
   FormTitle,
   SelectField,
@@ -12,10 +13,15 @@ import { CampoIdentificador, SelectRegimen } from "@/features/onboarding/compone
 import { useOnboarding, type DatosEmpresa as Datos } from "@/lib/onboarding-store";
 import { pageTitle } from "@/brand/brand";
 import { useDatosEmpresaGuardados } from "@/hooks/useOnboarding";
+import { guardarDatosEmpresa } from "@/lib/api/onboarding";
+import { guardarEnFicha } from "@/features/onboarding/guardarEnFicha";
 import { formatDate } from "@/shared/format";
 import { getPais } from "@/shared/pais";
 
 export const Route = createFileRoute("/onboarding/datos-empresa")({
+  validateSearch: (s: Record<string, unknown>): { falta?: boolean } => ({
+    falta: s.falta === true || s.falta === "true" ? true : undefined,
+  }),
   head: () => ({
     meta: [{ title: pageTitle("Datos de la empresa") }, { name: "robots", content: "noindex" }],
   }),
@@ -26,8 +32,10 @@ const STEPS = ["Datos de la empresa", "Confirmación"];
 
 function DatosEmpresa() {
   const nav = useNavigate();
+  const { falta } = Route.useSearch();
   const pais = getPais();
   const fiscal = pais.fiscal.moral;
+  const [guardando, setGuardando] = useState(false);
   const { datosEmpresa, setDatosEmpresa } = useOnboarding();
   const [step, setStep] = useState(0);
   const [f, setF] = useState<Datos>({
@@ -92,6 +100,7 @@ function DatosEmpresa() {
       step={`Paso ${step + 1} de 2`}
     >
       <FormTitle eyebrow="KYB · Empresa" title="Validación de datos de la empresa" />
+      {falta && <AvisoAlta>Completa los datos de tu empresa para terminar tu alta.</AvisoAlta>}
       <Stepper steps={STEPS} current={step} />
 
       {step === 0 && (
@@ -170,15 +179,28 @@ function DatosEmpresa() {
           </dl>
           <WizardNav
             onBack={() => setStep(0)}
-            onNext={() => {
-              setDatosEmpresa({
+            onNext={async () => {
+              const datos = {
                 ...f,
                 taxId: fiscal.normalizar(f.taxId),
                 cuentaBancaria: pais.cuentaBancaria.normalizar(f.cuentaBancaria),
-              });
+              };
+              setGuardando(true);
+              const errRfc = await guardarEnFicha(
+                (email) => guardarDatosEmpresa(email, datos),
+                fiscal.etiqueta,
+              );
+              setGuardando(false);
+              if (errRfc) {
+                setErr({ taxId: errRfc });
+                setStep(0);
+                return;
+              }
+              setDatosEmpresa(datos);
               nav({ to: "/onboarding/kyc" });
             }}
-            nextLabel="Registrar empresa"
+            nextDisabled={guardando}
+            nextLabel={guardando ? "Guardando..." : "Registrar empresa"}
           />
           <VolverLogin />
         </div>

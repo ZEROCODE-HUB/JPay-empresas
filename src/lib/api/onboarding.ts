@@ -1,6 +1,7 @@
 import { getSignedDocUrls, requireSupabase } from "@/lib/supabase";
 import type { Tables } from "@/lib/database.types";
-import { getEmailUsuarioActual } from "./auth";
+import type { DatosEmpresa, DatosPersonales, TipoCuenta } from "@/lib/onboarding-store";
+import { getEmailUsuarioActual, getUsuarioActual } from "./auth";
 import { DataAccessError } from "./errors";
 
 export type OnboardingPayload = {
@@ -255,6 +256,61 @@ export async function getTipoPersonaPorCorreo(email: string): Promise<string | n
     .maybeSingle();
   if (error) throw new DataAccessError(error);
   return data?.tipo_persona ?? null;
+}
+
+/**
+ * Tipo de cuenta del usuario con sesión según el servidor: lo que eligió al registrarse
+ * (metadata de Auth) o, si no está, el tipo de persona de su ficha. Sirve cuando el navegador
+ * no lo tiene (verificó el correo o entró desde otro dispositivo).
+ */
+export async function getTipoCuentaActual(): Promise<TipoCuenta | null> {
+  const user = await getUsuarioActual();
+  if (!user?.email) return null;
+  const meta = (user.user_metadata as { tipoCuenta?: unknown } | undefined)?.tipoCuenta;
+  if (meta === "juridica" || meta === "fisica") return meta;
+  const tipo = await getTipoPersonaPorCorreo(user.email);
+  if (tipo === "juridica" || tipo === "fisica") return tipo;
+  return null;
+}
+
+/** El RFC ya está registrado por otra cuenta (restricción única por país). */
+export class IdentificadorDuplicadoError extends Error {}
+
+async function actualizarFichaAlta(email: string, cambios: Partial<Cliente>): Promise<void> {
+  const sb = requireSupabase();
+  const { error } = await sb.from("clientes").update(cambios).eq("correo", email);
+  if (!error) return;
+  if (error.code === "23505") throw new IdentificadorDuplicadoError(error.message);
+  throw new DataAccessError(error);
+}
+
+/**
+ * Guarda en la ficha los datos de la empresa al avanzar del paso, para no depender solo del
+ * navegador. La CLABE no: el portal no puede escribirla (se guarda al finalizar el alta).
+ */
+export async function guardarDatosEmpresa(email: string, d: DatosEmpresa): Promise<void> {
+  await actualizarFichaAlta(email, {
+    nombre: d.nombreLegal,
+    tax_id: d.taxId,
+    regimen_fiscal: d.regimenFiscal || null,
+    fecha_inscripcion: d.fechaInscripcion || null,
+    tipo_sociedad: d.tipoId || null,
+    nombre_legal: d.nombreLegal,
+    nombre_fantasia: d.nombreFantasia || null,
+  });
+}
+
+/** Guarda en la ficha los datos personales de una persona física al avanzar del paso. */
+export async function guardarDatosPersonales(email: string, d: DatosPersonales): Promise<void> {
+  await actualizarFichaAlta(email, {
+    tax_id: d.taxId,
+    id_personal: d.idPersonal || null,
+    regimen_fiscal: d.regimenFiscal || null,
+    genero: d.genero || null,
+    ocupacion: d.ocupacion || null,
+    origen_fondos: d.origenFondos || null,
+    es_pep: d.esPEP,
+  });
 }
 
 export async function getClienteOnboardingPorCorreo(

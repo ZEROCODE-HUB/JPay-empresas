@@ -5,7 +5,11 @@ import type {
   Registro,
   TipoCuenta,
 } from "@/lib/onboarding-store";
-import type { DocumentoKyc } from "@/lib/api/onboarding";
+import type {
+  ClienteDatosEmpresa,
+  ClienteDatosPersonales,
+  DocumentoKyc,
+} from "@/lib/api/onboarding";
 
 /** Pasos del KYC; el primero es el documento de identidad del país (INE). */
 export const pasosKyc = (documento: string) => [documento, "Comprobante", "Selfie", "Domicilio"];
@@ -128,6 +132,64 @@ export function armarAlta(
   const nombre =
     tipoCuenta === "juridica"
       ? datosEmpresa.nombreLegal || registro.nombre
-      : `${registro.nombre} ${registro.apellido}`.trim();
+      : [registro.nombre, registro.apellido].filter(Boolean).join(" ");
   return { perfil, taxId, nombre };
+}
+
+/** Paso del alta al que hay que volver antes de poder finalizar (null = no falta nada). */
+export type PasoFaltante = "datos-empresa" | "datos-personales" | null;
+
+/**
+ * Qué falta para poder enviar el alta. Una empresa necesita su RFC y razón social; una persona
+ * física, su RFC. Sin tipo de cuenta conocido se vuelve a los datos personales (primer paso).
+ */
+export function pasoFaltante(
+  tipoCuenta: TipoCuenta | null,
+  datosPersonales: Partial<DatosPersonales>,
+  datosEmpresa: Partial<DatosEmpresa>,
+): PasoFaltante {
+  if (tipoCuenta === "juridica") {
+    return datosEmpresa.taxId?.trim() && datosEmpresa.nombreLegal?.trim() ? null : "datos-empresa";
+  }
+  if (tipoCuenta === "fisica") return datosPersonales.taxId?.trim() ? null : "datos-personales";
+  return "datos-personales";
+}
+
+/** Datos de la empresa guardados en la ficha → forma del store (solo los que tienen valor). */
+export function datosEmpresaDesdeCliente(cli: ClienteDatosEmpresa): Partial<DatosEmpresa> {
+  return sinVacios({
+    taxId: cli.tax_id,
+    regimenFiscal: cli.regimen_fiscal,
+    cuentaBancaria: cli.cuenta_bancaria,
+    fechaInscripcion: cli.fecha_inscripcion,
+    tipoId: cli.tipo_sociedad,
+    nombreLegal: cli.nombre_legal,
+    nombreFantasia: cli.nombre_fantasia,
+  });
+}
+
+/** Datos personales guardados en la ficha → forma del store (solo los que tienen valor). */
+export function datosPersonalesDesdeCliente(cli: ClienteDatosPersonales): Partial<DatosPersonales> {
+  const { es_pep, ...texto } = cli;
+  return {
+    ...sinVacios({
+      genero: texto.genero,
+      taxId: texto.tax_id,
+      idPersonal: texto.id_personal,
+      regimenFiscal: texto.regimen_fiscal,
+      cuentaBancaria: texto.cuenta_bancaria,
+      ocupacion: texto.ocupacion,
+      origenFondos: texto.origen_fondos,
+    }),
+    ...(es_pep === null ? {} : { esPEP: es_pep }),
+  };
+}
+
+function sinVacios<K extends string>(o: Record<K, string | null>): Partial<Record<K, string>> {
+  const res: Partial<Record<K, string>> = {};
+  for (const k of Object.keys(o) as K[]) {
+    const v = o[k];
+    if (v) res[k] = v;
+  }
+  return res;
 }
