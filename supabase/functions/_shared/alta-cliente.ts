@@ -25,3 +25,11 @@ export function faltaEnAlta(d: DatosAlta): string | null {
     ? "Completa los datos de tu empresa (RFC y razón social) para terminar tu alta."
     : "Completa tus datos personales (RFC) para terminar tu alta.";
 }
+
+/**
+ * Patrón para buscar un correo con `ilike` sin distinguir mayúsculas (la base tiene único
+ * `lower(correo)`): escapa los comodines para que `_` y `%` del correo se lean literales.
+ */
+export function patronCorreoExacto(correo: string): string {
+  return correo.trim().replace(/[\\%_]/g, "\\$&");
+}

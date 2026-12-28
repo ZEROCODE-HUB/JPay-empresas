@@ -11,7 +11,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { handler, json } from "../_shared/http.ts";
-import { datosAltaConFicha, faltaEnAlta } from "../_shared/alta-cliente.ts";
+import { datosAltaConFicha, faltaEnAlta, patronCorreoExacto } from "../_shared/alta-cliente.ts";
 
 Deno.serve(
   handler(async (req) => {
@@ -39,7 +39,7 @@ Deno.serve(
     if (correoPedido && correoPedido.toLowerCase() !== correoSesion) {
       return json({ error: "El correo no corresponde a tu sesión" }, 403);
     }
-    // Misma escritura con la que se guardó al registrarse (la búsqueda es exacta).
+    // La ficha se busca sin distinguir mayúsculas: pudo guardarse como la escribió al registrarse.
     const email = correoPedido || correoSesion;
 
     const { perfil = {}, kyc = {} } = body ?? {};
@@ -50,7 +50,7 @@ Deno.serve(
     const { data: existente } = await sb
       .from("clientes")
       .select("legajo, cuit, estado, id, tipo_persona, nombre, tax_id")
-      .eq("correo", email)
+      .ilike("correo", patronCorreoExacto(email))
       .maybeSingle();
     // `cuit` es el nombre anterior de `taxId` (clientes que todavía no envían país).
     const alta = datosAltaConFicha(
@@ -132,7 +132,7 @@ Deno.serve(
           // Transición homologada: si venía de pendiente_verificacion pasa a registrado tras completar KYC
           estado: existente.estado === "pendiente_verificacion" ? "registrado" : existente.estado,
         })
-        .eq("correo", email)
+        .eq("id", existente.id)
         .select("legajo, id")
         .single();
       if (updErr || !upd) {

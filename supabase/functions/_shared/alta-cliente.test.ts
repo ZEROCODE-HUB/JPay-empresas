@@ -1,5 +1,5 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { datosAltaConFicha, faltaEnAlta } from "./alta-cliente.ts";
+import { datosAltaConFicha, faltaEnAlta, patronCorreoExacto } from "./alta-cliente.ts";
 
 Deno.test("faltaEnAlta: empresa sin RFC pide los datos de la empresa, sin jerga", () => {
   const msg = faltaEnAlta({ tipoCuenta: "juridica", nombre: "ACME", taxId: "" });
@@ -38,4 +38,9 @@ Deno.test("datosAltaConFicha: lo enviado manda sobre la ficha", () => {
   );
   assertEquals(d.nombre, "Nueva");
   assertEquals(d.taxId, "BBB010101BBB");
+});
+
+Deno.test("patronCorreoExacto: escapa comodines y deja el resto igual", () => {
+  assertEquals(patronCorreoExacto(" Ana_Lopez%1@Mail.com "), "Ana\\_Lopez\\%1@Mail.com");
+  assertEquals(patronCorreoExacto("ana@mail.com"), "ana@mail.com");
 });
