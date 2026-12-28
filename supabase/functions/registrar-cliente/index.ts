@@ -22,7 +22,9 @@ Deno.serve(
       return json({ error: "Body inválido" }, 400);
     }
 
-    const { email, password, nombre, apellido, fechaNac, tipoCuenta } = body ?? {};
+    const { password, nombre, apellido, fechaNac, tipoCuenta } = body ?? {};
+    // Siempre en minúsculas, como lo guarda Auth: todo el sistema busca al cliente así.
+    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     if (!email || !password || !nombre || !apellido || !tipoCuenta) {
       return json({ error: "Faltan datos del registro" }, 400);
     }

@@ -20,7 +20,7 @@ Deno.serve(
     const { data: cli } = await sb
       .from("clientes")
       .select("email_verificado, estado")
-      .eq("correo", email.trim())
+      .eq("correo", email.trim().toLowerCase())
       .maybeSingle();
     const verificado = cli
       ? cli.email_verificado === true || cli.estado !== "pendiente_verificacion"
