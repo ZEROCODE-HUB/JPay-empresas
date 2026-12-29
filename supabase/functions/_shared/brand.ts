@@ -13,7 +13,7 @@ export const brand = {
   "description": "Soluciones de pago simples, seguras y accesibles para empresas, consorcios y administradores.",
   "country": "MX",
   "company": {
-    "legalName": "JPay Servicios Digitales S.A. de C.V.",
+    "legalName": "Eleven Trust SAPI",
     "shortName": "JPay",
     "taxIdType": "RFC",
     "taxId": "XAXX010101000",
