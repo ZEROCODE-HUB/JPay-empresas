@@ -19,7 +19,7 @@ function etiqueta(doc: jsPDF, texto: string, x: number, y: number, color: Rgb) {
   doc.setCharSpace(0);
 }
 
-/** Página 1: solo marca. Fondo Black Jade, isotipo grande de fondo y el logo claro abajo. */
+/** Página 1: solo marca. El logo claro grande y centrado; fondo e isotipos tenues lo acompañan. */
 function dibujarPortada(doc: jsPDF, r: Recursos) {
   const ancho = doc.internal.pageSize.getWidth();
   const alto = doc.internal.pageSize.getHeight();
@@ -27,27 +27,28 @@ function dibujarPortada(doc: jsPDF, r: Recursos) {
   doc.setFillColor(...resolveColor("navigation"));
   doc.rect(0, 0, ancho, alto, "F");
   if (r.isotipo) {
-    const lado = 175;
-    doc.setGState(new GState({ opacity: 0.16 }));
-    doc.addImage(r.isotipo.data, "PNG", ancho - lado + 25, 22, lado, lado);
+    const lado = 190;
+    doc.setGState(new GState({ opacity: 0.07 }));
+    doc.addImage(r.isotipo.data, "PNG", ancho - lado * 0.55, alto - lado * 0.55, lado, lado);
+    doc.addImage(r.isotipo.data, "PNG", -lado * 0.45, -lado * 0.45, lado, lado);
     doc.setGState(new GState({ opacity: 1 }));
   }
-  const altoLogo = 16;
-  const yLogo = alto - 52;
+  const anchoLogo = ancho * 0.7;
   if (r.logoClaro) {
+    const altoLogo = anchoLogo / r.logoClaro.proporcion;
     doc.addImage(
       r.logoClaro.data,
       "PNG",
-      MARGEN,
-      yLogo,
-      altoLogo * r.logoClaro.proporcion,
+      (ancho - anchoLogo) / 2,
+      (alto - altoLogo) / 2,
+      anchoLogo,
       altoLogo,
     );
   } else {
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(40);
+    doc.setFontSize(96);
     doc.setTextColor(...BLANCO);
-    doc.text(brand.name, MARGEN, yLogo + altoLogo);
+    doc.text(brand.name, ancho / 2, alto / 2, { align: "center", baseline: "middle" });
   }
   doc.setFillColor(...resolveColor("primary"));
   doc.rect(0, alto - 5, ancho * 0.72, 5, "F");
@@ -172,7 +173,7 @@ export async function descargarCaratulaSpeiPdf(d: DatosCaratula): Promise<void> 
   const c = contenidoCaratula(d);
   const [logo, logoClaro, isotipo] = await Promise.all([
     imagenPng(brand.assets.logo),
-    imagenPng(brand.assets.logoLight),
+    imagenPng(brand.assets.logoLight, 600),
     imagenPng(brand.assets.isotipo, 600),
   ]);
   const recursos = { logo, logoClaro, isotipo };
