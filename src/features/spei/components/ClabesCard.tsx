@@ -1,11 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { Copy } from "lucide-react";
+import { Copy, Download } from "lucide-react";
 import { toast } from "sonner";
-import { Badge, Card } from "@/components/portal-shell";
+import { Badge, BtnOutline, Card } from "@/components/portal-shell";
 import { useCuentaSpeiMutaciones } from "@/hooks/useCobre";
+import { useClienteSesion } from "@/hooks/useCuenta";
 import type { CuentaCobre, SubcuentaSpei } from "@/lib/api/cobre";
 import { formatMoney } from "@/shared/format";
 import { brand } from "@/brand/brand";
+import { agruparClabe, beneficiarioDeCliente } from "../caratula";
+import { descargarCaratulaSpeiPdf } from "../caratula-pdf";
 
 const ALTA: Record<string, { label: string; tone: "success" | "warn" | "danger" | "neutral" }> = {
   enviando: { label: "Enviando el alta", tone: "warn" },
@@ -15,8 +18,6 @@ const ALTA: Record<string, { label: string; tone: "success" | "warn" | "danger" 
   failed: { label: "Con error", tone: "danger" },
   error_envio: { label: "No enviada", tone: "danger" },
 };
-
-const formatoClabe = (c: string) => c.replace(/(\d{3})(\d{3})(\d{11})(\d)/, "$1 $2 $3 $4");
 
 /**
  * Cuenta del comercio en Cobre: estado del alta (Subcliente), CLABE de su Cobre Balance y la
@@ -30,12 +31,19 @@ export function ClabesCard({
   subcuentas: SubcuentaSpei[];
 }) {
   const { receptora } = useCuentaSpeiMutaciones();
+  const { cliente } = useClienteSesion();
+  const beneficiario = cliente ? beneficiarioDeCliente(cliente) : "";
   const pesos = subcuentas.filter((s) => s.moneda === "MXN");
   const c = cuenta.cuenta;
   const copiar = (clabe: string) =>
     navigator.clipboard.writeText(clabe).then(
       () => toast.success("CLABE copiada"),
       () => toast.error("No se pudo copiar"),
+    );
+  const descargar = (clabe: string) =>
+    descargarCaratulaSpeiPdf({ beneficiario, rfc: cliente?.tax_id, clabe }).then(
+      () => toast.success("Datos de la cuenta descargados"),
+      () => toast.error("No se pudo generar el PDF"),
     );
 
   return (
@@ -88,15 +96,25 @@ export function ClabesCard({
           <div>
             <p className="text-xs text-black-400">CLABE de tu cuenta (para recibir SPEI)</p>
             {c.clabe ? (
-              <button
-                type="button"
-                className="mt-1 inline-flex items-center gap-2 font-mono text-lg hover:text-secondary"
-                onClick={() => copiar(c.clabe!)}
-                title="Copiar CLABE"
-              >
-                {formatoClabe(c.clabe)}
-                <Copy size={16} />
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="mt-1 inline-flex items-center gap-2 font-mono text-lg hover:text-secondary"
+                  onClick={() => copiar(c.clabe!)}
+                  title="Copiar CLABE"
+                >
+                  {agruparClabe(c.clabe)}
+                  <Copy size={16} />
+                </button>
+                <BtnOutline
+                  type="button"
+                  className="mt-3 flex"
+                  disabled={!beneficiario}
+                  onClick={() => void descargar(c.clabe!)}
+                >
+                  <Download size={15} /> Descargar datos de la cuenta (PDF)
+                </BtnOutline>
+              </>
             ) : (
               <p className="mt-1 text-sm text-black-400">Tu CLABE todavía se está asignando.</p>
             )}
