@@ -33,7 +33,7 @@ function dibujarPortada(doc: jsPDF, r: Recursos) {
     doc.addImage(r.isotipo.data, "PNG", -lado * 0.45, -lado * 0.45, lado, lado);
     doc.setGState(new GState({ opacity: 1 }));
   }
-  const anchoLogo = ancho * 0.7;
+  const anchoLogo = ancho * 0.4;
   if (r.logoClaro) {
     const altoLogo = anchoLogo / r.logoClaro.proporcion;
     doc.addImage(
