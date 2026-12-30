@@ -13,27 +13,39 @@ describe("contenidoCaratula", () => {
     emitida: new Date(2026, 11, 30),
   });
 
-  it("muestra la CLABE agrupada, el beneficiario y el RFC limpio", () => {
-    expect(c.clabe).toBe("002 010 07777777777 1");
-    expect(c.filas).toContainEqual(["Beneficiario", "Empresa Ejemplo SA de CV"]);
-    expect(c.filas).toContainEqual(["RFC", "EEM010101AB1"]);
+  it("la carátula lleva el título, la empresa en grande y la fecha", () => {
+    expect(c.portada.titulo).toBe("Datos de cuenta para transferencias SPEI");
+    expect(c.portada.beneficiario).toBe("Empresa Ejemplo SA de CV");
+    expect(c.portada.fecha).toContain("2026");
+    expect(c.portada.entidad).toContain(brand.company.legalName);
+  });
+
+  it("la página de datos muestra la CLABE agrupada, el beneficiario y el RFC limpio", () => {
+    expect(c.datos.clabe).toBe("002 010 07777777777 1");
+    expect(c.datos.campos[0]).toEqual(["Beneficiario", "Empresa Ejemplo SA de CV"]);
+    expect(c.datos.campos).toContainEqual(["RFC", "EEM010101AB1"]);
+    expect(c.datos.campos.map(([k]) => k)).toEqual([
+      "Beneficiario",
+      "RFC",
+      "Tipo de cuenta",
+      "Moneda",
+    ]);
   });
 
   it("no inventa la institución ni muestra saldos", () => {
     const todo = JSON.stringify(c);
-    expect(c.filas.map(([k]) => k)).not.toContain("Banco");
-    expect(todo).not.toMatch(/saldo|disponible|\$/i);
+    expect(todo).not.toMatch(/banco receptor|instituci|saldo|disponible|\$/i);
   });
 
   it("el pie lleva la entidad legal y la fecha de emisión", () => {
-    expect(c.emision).toContain(brand.company.legalName);
-    expect(c.emision).toContain("2026");
+    expect(c.datos.emision).toContain(brand.company.legalName);
+    expect(c.datos.emision).toContain(c.portada.fecha);
     expect(c.archivo).toBe("datos-spei-7771.pdf");
   });
 
-  it("sin RFC no deja la fila vacía", () => {
+  it("sin RFC no deja el campo vacío", () => {
     const sin = contenidoCaratula({ beneficiario: "Ana", clabe: CLABE });
-    expect(sin.filas.map(([k]) => k)).not.toContain("RFC");
+    expect(sin.datos.campos.map(([k]) => k)).not.toContain("RFC");
   });
 
   it("rechaza una CLABE inválida o sin beneficiario", () => {

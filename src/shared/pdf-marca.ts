@@ -35,17 +35,23 @@ const ALTO_ENCABEZADO = 30;
 const ALTO_PIE = 16;
 const ALTO_LOGO = 9;
 
-/** Logo de la marca en PNG (jsPDF no dibuja SVG). null si no se pudo cargar. */
-async function logoPng(): Promise<{ data: string; proporcion: number } | null> {
+/**
+ * Imagen de la marca en PNG (jsPDF no dibuja SVG); por defecto el logo. `altoPx` = resolución.
+ * null si no se pudo cargar.
+ */
+export async function imagenPng(
+  src: string = brand.assets.logo,
+  altoPx = 180,
+): Promise<{ data: string; proporcion: number } | null> {
   if (typeof document === "undefined") return null;
   try {
     const img = new Image();
-    img.src = brand.assets.logo;
+    img.src = src;
     await img.decode();
     const proporcion = img.naturalWidth / img.naturalHeight || 3;
     const canvas = document.createElement("canvas");
-    canvas.height = 180;
-    canvas.width = Math.round(180 * proporcion);
+    canvas.height = altoPx;
+    canvas.width = Math.round(altoPx * proporcion);
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -61,7 +67,7 @@ export function fechaGeneracion(d = new Date()): string {
 
 export async function crearPdfMarca(o: OpcionesPdfMarca): Promise<PdfMarca> {
   const doc = new jsPDF({ orientation: o.horizontal ? "landscape" : "portrait" });
-  const logo = await logoPng();
+  const logo = await imagenPng();
   const anchoPagina = doc.internal.pageSize.getWidth();
   const altoPagina = doc.internal.pageSize.getHeight();
   const derecha = anchoPagina - MARGEN;

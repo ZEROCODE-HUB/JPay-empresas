@@ -12,17 +12,38 @@ export type DatosCaratula = {
   emitida?: Date;
 };
 
-export type ContenidoCaratula = {
+/** Página 1: carátula de presentación. */
+export type PortadaCaratula = {
+  sobretitulo: string;
   titulo: string;
-  subtitulo: string;
+  bajada: string;
+  etiquetaBeneficiario: string;
+  beneficiario: string;
+  etiquetaFecha: string;
+  fecha: string;
+  entidad: string;
+};
+
+/** Página 2: los datos para transferir. */
+export type DatosPaginaCaratula = {
+  encabezado: string;
+  titulo: string;
+  bajada: string;
   etiquetaClabe: string;
   /** CLABE agrupada para leerla y dictarla sin errores. */
   clabe: string;
-  filas: [string, string][];
+  notaClabe: string;
+  /** Beneficiario (siempre primero), RFC si existe, tipo de cuenta y moneda. */
+  campos: [string, string][];
   tituloPasos: string;
   pasos: string[];
   aviso: string;
   emision: string;
+};
+
+export type ContenidoCaratula = {
+  portada: PortadaCaratula;
+  datos: DatosPaginaCaratula;
   archivo: string;
 };
 
@@ -45,27 +66,42 @@ export function contenidoCaratula(d: DatosCaratula): ContenidoCaratula {
   if (!beneficiario) throw new Error("Falta el nombre del beneficiario");
   const rfc = limpiarIdentificador(d.rfc);
 
-  const filas: [string, string][] = [["Beneficiario", beneficiario]];
-  if (rfc) filas.push(["RFC", rfc]);
-  filas.push(
-    ["Tipo de cuenta", "CLABE interbancaria (18 dígitos)"],
-    ["Moneda", "Pesos mexicanos (MXN)"],
-  );
+  const fecha = fechaLarga(d.emitida ?? new Date());
+  const entidad = `${brand.name} · ${brand.company.legalName}`;
+
+  const campos: [string, string][] = [["Beneficiario", beneficiario]];
+  if (rfc) campos.push(["RFC", rfc]);
+  campos.push(["Tipo de cuenta", "CLABE interbancaria"], ["Moneda", "Pesos mexicanos (MXN)"]);
 
   return {
-    titulo: "Datos para transferencia SPEI",
-    subtitulo: "Cuenta para recibir dinero",
-    etiquetaClabe: "CLABE",
-    clabe: agruparClabe(clabe),
-    filas,
-    tituloPasos: "Cómo hacer la transferencia",
-    pasos: [
-      "En la app o banca en línea de tu banco elige «Transferir» a otro banco (SPEI).",
-      "Escribe la CLABE completa: tu banco reconoce la institución con sus primeros 3 dígitos.",
-      "Pon como beneficiario el nombre de arriba, el monto y un concepto que te identifique.",
-    ],
-    aviso: "Revisa la CLABE antes de enviar. Este documento no es un estado de cuenta.",
-    emision: `Emitido el ${fechaLarga(d.emitida ?? new Date())} por ${brand.name} · ${brand.company.legalName}`,
+    portada: {
+      sobretitulo: "Carátula de cuenta",
+      titulo: "Datos de cuenta para transferencias SPEI",
+      bajada: "Recibe pagos en pesos desde cualquier banco de México",
+      etiquetaBeneficiario: "Beneficiario",
+      beneficiario,
+      etiquetaFecha: "Fecha de emisión",
+      fecha,
+      entidad,
+    },
+    datos: {
+      encabezado: "Datos de cuenta para transferencias SPEI",
+      titulo: "Datos de la cuenta",
+      bajada: "Comparte estos datos para que te envíen una transferencia SPEI.",
+      etiquetaClabe: "CLABE interbancaria",
+      clabe: agruparClabe(clabe),
+      notaClabe: "18 dígitos",
+      campos,
+      tituloPasos: "Cómo hacer la transferencia",
+      pasos: [
+        "En la app o banca en línea de tu banco elige «Transferir» a otro banco (SPEI).",
+        "Escribe la CLABE completa de 18 dígitos.",
+        "Pon como beneficiario el nombre de arriba, el monto y un concepto que te identifique.",
+      ],
+      aviso:
+        "Revisa la CLABE y el nombre antes de enviar. Este documento no es un estado de cuenta.",
+      emision: `Emitido el ${fecha} por ${entidad}`,
+    },
     archivo: `datos-spei-${clabe.slice(-4)}.pdf`,
   };
 }
