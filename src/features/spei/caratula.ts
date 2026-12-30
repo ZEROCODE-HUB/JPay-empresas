@@ -12,23 +12,15 @@ export type DatosCaratula = {
   emitida?: Date;
 };
 
-/** Página 1: carátula de presentación. */
-export type PortadaCaratula = {
-  sobretitulo: string;
+/**
+ * Textos de la carátula. La página 1 es solo marca (logo y formas); todo el contenido va en la
+ * página 2.
+ */
+export type ContenidoCaratula = {
   titulo: string;
   bajada: string;
-  etiquetaBeneficiario: string;
-  beneficiario: string;
   etiquetaFecha: string;
   fecha: string;
-  entidad: string;
-};
-
-/** Página 2: los datos para transferir. */
-export type DatosPaginaCaratula = {
-  encabezado: string;
-  titulo: string;
-  bajada: string;
   etiquetaClabe: string;
   /** CLABE agrupada para leerla y dictarla sin errores. */
   clabe: string;
@@ -38,12 +30,8 @@ export type DatosPaginaCaratula = {
   tituloPasos: string;
   pasos: string[];
   aviso: string;
-  emision: string;
-};
-
-export type ContenidoCaratula = {
-  portada: PortadaCaratula;
-  datos: DatosPaginaCaratula;
+  /** Pie legal. */
+  entidad: string;
   archivo: string;
 };
 
@@ -74,34 +62,22 @@ export function contenidoCaratula(d: DatosCaratula): ContenidoCaratula {
   campos.push(["Tipo de cuenta", "CLABE interbancaria"], ["Moneda", "Pesos mexicanos (MXN)"]);
 
   return {
-    portada: {
-      sobretitulo: "Carátula de cuenta",
-      titulo: "Datos de cuenta para transferencias SPEI",
-      bajada: "Recibe pagos en pesos desde cualquier banco de México",
-      etiquetaBeneficiario: "Beneficiario",
-      beneficiario,
-      etiquetaFecha: "Fecha de emisión",
-      fecha,
-      entidad,
-    },
-    datos: {
-      encabezado: "Datos de cuenta para transferencias SPEI",
-      titulo: "Datos de la cuenta",
-      bajada: "Comparte estos datos para que te envíen una transferencia SPEI.",
-      etiquetaClabe: "CLABE interbancaria",
-      clabe: agruparClabe(clabe),
-      notaClabe: "18 dígitos",
-      campos,
-      tituloPasos: "Cómo hacer la transferencia",
-      pasos: [
-        "En la app o banca en línea de tu banco elige «Transferir» a otro banco (SPEI).",
-        "Escribe la CLABE completa de 18 dígitos.",
-        "Pon como beneficiario el nombre de arriba, el monto y un concepto que te identifique.",
-      ],
-      aviso:
-        "Revisa la CLABE y el nombre antes de enviar. Este documento no es un estado de cuenta.",
-      emision: `Emitido el ${fecha} por ${entidad}`,
-    },
+    titulo: "Datos de cuenta para transferencias SPEI",
+    bajada: "Comparte estos datos para que te envíen una transferencia SPEI desde cualquier banco.",
+    etiquetaFecha: "Fecha de emisión",
+    fecha,
+    etiquetaClabe: "CLABE interbancaria",
+    clabe: agruparClabe(clabe),
+    notaClabe: "18 dígitos",
+    campos,
+    tituloPasos: "Cómo hacer la transferencia",
+    pasos: [
+      "En la app o banca en línea de tu banco elige «Transferir» a otro banco (SPEI).",
+      "Escribe la CLABE completa de 18 dígitos.",
+      "Pon como beneficiario el nombre de arriba, el monto y un concepto que te identifique.",
+    ],
+    aviso: "Revisa la CLABE y el nombre antes de enviar. Este documento no es un estado de cuenta.",
+    entidad,
     archivo: `datos-spei-${clabe.slice(-4)}.pdf`,
   };
 }

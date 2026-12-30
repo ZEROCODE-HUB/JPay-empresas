@@ -2,17 +2,10 @@ import jsPDF, { GState } from "jspdf";
 import { brand } from "@/brand/brand";
 import { resolveColor, type Rgb } from "@/brand/colors";
 import { imagenPng } from "@/shared/pdf-marca";
-import {
-  contenidoCaratula,
-  type DatosCaratula,
-  type DatosPaginaCaratula,
-  type PortadaCaratula,
-} from "./caratula";
+import { contenidoCaratula, type ContenidoCaratula, type DatosCaratula } from "./caratula";
 
 const BLANCO: Rgb = [255, 255, 255];
 const MARGEN = 20;
-/** Alto del bloque oscuro de la carátula (mm). */
-const ALTO_BLOQUE = 200;
 
 type Imagen = { data: string; proporcion: number } | null;
 type Recursos = { logo: Imagen; logoClaro: Imagen; isotipo: Imagen };
@@ -26,68 +19,44 @@ function etiqueta(doc: jsPDF, texto: string, x: number, y: number, color: Rgb) {
   doc.setCharSpace(0);
 }
 
-function dibujarPortada(doc: jsPDF, p: PortadaCaratula, r: Recursos) {
+/** Página 1: solo marca. Fondo Black Jade, isotipo grande de fondo y el logo claro abajo. */
+function dibujarPortada(doc: jsPDF, r: Recursos) {
   const ancho = doc.internal.pageSize.getWidth();
   const alto = doc.internal.pageSize.getHeight();
-  const util = ancho - MARGEN * 2;
 
   doc.setFillColor(...resolveColor("navigation"));
-  doc.rect(0, 0, ancho, ALTO_BLOQUE, "F");
+  doc.rect(0, 0, ancho, alto, "F");
   if (r.isotipo) {
-    const lado = 120;
-    doc.setGState(new GState({ opacity: 0.14 }));
-    doc.addImage(r.isotipo.data, "PNG", ancho - lado * 0.72, -lado * 0.12, lado, lado);
+    const lado = 175;
+    doc.setGState(new GState({ opacity: 0.16 }));
+    doc.addImage(r.isotipo.data, "PNG", ancho - lado + 25, 22, lado, lado);
     doc.setGState(new GState({ opacity: 1 }));
   }
+  const altoLogo = 16;
+  const yLogo = alto - 52;
   if (r.logoClaro) {
-    doc.addImage(r.logoClaro.data, "PNG", MARGEN, 24, 13 * r.logoClaro.proporcion, 13);
+    doc.addImage(
+      r.logoClaro.data,
+      "PNG",
+      MARGEN,
+      yLogo,
+      altoLogo * r.logoClaro.proporcion,
+      altoLogo,
+    );
   } else {
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(22);
+    doc.setFontSize(40);
     doc.setTextColor(...BLANCO);
-    doc.text(brand.name, MARGEN, 34);
+    doc.text(brand.name, MARGEN, yLogo + altoLogo);
   }
-
-  etiqueta(doc, p.sobretitulo, MARGEN, 112, resolveColor("primary"));
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(32);
-  doc.setTextColor(...BLANCO);
-  const titulo = doc.splitTextToSize(p.titulo, util * 0.85);
-  doc.text(titulo, MARGEN, 128, { lineHeightFactor: 1.15 });
-  const yBarra = 128 + titulo.length * 13 - 4;
   doc.setFillColor(...resolveColor("primary"));
-  doc.rect(MARGEN, yBarra, 28, 1.8, "F");
+  doc.rect(0, alto - 5, ancho * 0.72, 5, "F");
   doc.setFillColor(...resolveColor("highlight"));
-  doc.rect(MARGEN + 28, yBarra, 10, 1.8, "F");
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(12);
-  doc.setTextColor(...resolveColor("primary-100"));
-  doc.text(p.bajada, MARGEN, yBarra + 12);
-
-  etiqueta(doc, p.etiquetaBeneficiario, MARGEN, ALTO_BLOQUE + 26, resolveColor("muted-foreground"));
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(24);
-  doc.setTextColor(...resolveColor("foreground"));
-  const nombre = doc.splitTextToSize(p.beneficiario, util);
-  doc.text(nombre, MARGEN, ALTO_BLOQUE + 38, { lineHeightFactor: 1.15 });
-
-  const yFecha = ALTO_BLOQUE + 46 + nombre.length * 10;
-  etiqueta(doc, p.etiquetaFecha, MARGEN, yFecha, resolveColor("muted-foreground"));
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(12);
-  doc.setTextColor(...resolveColor("foreground"));
-  doc.text(p.fecha, MARGEN, yFecha + 7);
-
-  doc.setFontSize(8.5);
-  doc.setTextColor(...resolveColor("muted-foreground"));
-  doc.text(p.entidad, ancho - MARGEN, alto - 12, { align: "right" });
-  doc.setFillColor(...resolveColor("primary"));
-  doc.rect(0, alto - 4, ancho * 0.72, 4, "F");
-  doc.setFillColor(...resolveColor("highlight"));
-  doc.rect(ancho * 0.72, alto - 4, ancho * 0.28, 4, "F");
+  doc.rect(ancho * 0.72, alto - 5, ancho * 0.28, 5, "F");
 }
 
-function dibujarDatos(doc: jsPDF, d: DatosPaginaCaratula, r: Recursos) {
+/** Página 2: todo el contenido. */
+function dibujarDatos(doc: jsPDF, d: ContenidoCaratula, r: Recursos) {
   const ancho = doc.internal.pageSize.getWidth();
   const alto = doc.internal.pageSize.getHeight();
   const util = ancho - MARGEN * 2;
@@ -96,17 +65,21 @@ function dibujarDatos(doc: jsPDF, d: DatosPaginaCaratula, r: Recursos) {
   const borde = resolveColor("border");
   const tinta = resolveColor("primary-700");
 
-  if (r.logo) doc.addImage(r.logo.data, "PNG", MARGEN, 16, 8 * r.logo.proporcion, 8);
+  if (r.logo) doc.addImage(r.logo.data, "PNG", MARGEN, 16, 9 * r.logo.proporcion, 9);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
+  doc.setFontSize(8);
   doc.setTextColor(...tenue);
-  doc.text(d.encabezado, ancho - MARGEN, 21.5, { align: "right" });
+  doc.text(d.etiquetaFecha, ancho - MARGEN, 18.5, { align: "right" });
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(...texto);
+  doc.text(d.fecha, ancho - MARGEN, 24, { align: "right" });
   doc.setDrawColor(...resolveColor("primary"));
   doc.setLineWidth(0.8);
-  doc.line(MARGEN, 30, ancho - MARGEN, 30);
+  doc.line(MARGEN, 31, ancho - MARGEN, 31);
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
+  doc.setFontSize(21);
   doc.setTextColor(...texto);
   doc.text(d.titulo, MARGEN, 48);
   doc.setFont("helvetica", "normal");
@@ -190,11 +163,11 @@ function dibujarDatos(doc: jsPDF, d: DatosPaginaCaratula, r: Recursos) {
   doc.line(MARGEN, yPie - 5, ancho - MARGEN, yPie - 5);
   doc.setFontSize(8.5);
   doc.setTextColor(...tenue);
-  doc.text(d.emision, MARGEN, yPie);
+  doc.text(d.entidad, MARGEN, yPie);
   doc.text(brand.tagline, ancho - MARGEN, yPie, { align: "right" });
 }
 
-/** Descarga la carátula (página 1) y los datos de la cuenta (página 2) para recibir SPEI. */
+/** Descarga la carátula (página 1, solo marca) y los datos de la cuenta (página 2) para recibir SPEI. */
 export async function descargarCaratulaSpeiPdf(d: DatosCaratula): Promise<void> {
   const c = contenidoCaratula(d);
   const [logo, logoClaro, isotipo] = await Promise.all([
@@ -204,8 +177,8 @@ export async function descargarCaratulaSpeiPdf(d: DatosCaratula): Promise<void> 
   ]);
   const recursos = { logo, logoClaro, isotipo };
   const doc = new jsPDF({ compress: true });
-  dibujarPortada(doc, c.portada, recursos);
+  dibujarPortada(doc, recursos);
   doc.addPage();
-  dibujarDatos(doc, c.datos, recursos);
+  dibujarDatos(doc, c, recursos);
   doc.save(c.archivo);
 }
